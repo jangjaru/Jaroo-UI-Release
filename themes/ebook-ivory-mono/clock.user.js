@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo's Company · Sidebar Live Clock
 // @namespace    jaroo.local.chatgpt
-// @version      3.11.55
+// @version      3.11.56
 // @description  E-book first-paint dashboard, local Life Clock profile and LCD clock; no legacy theme or remote font.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -30,8 +30,10 @@
   const LOGO =
     'button[aria-label*="현재 모드: ChatGPT" i], ' +
     'button[aria-label*="현재 모드: Codex" i]';
+  const APP_SHELL_SIDEBAR='aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance]';
+  const APP_SHELL_NEW_CHAT='button[data-initial-home-action="new-chat"]';
   const SIDEBAR =
-    '#stage-sidebar, #stage-slideover-sidebar, #slate-sidebar, ' +
+    APP_SHELL_SIDEBAR+', #stage-sidebar, #stage-slideover-sidebar, #slate-sidebar, ' +
     '[data-testid="sidebar"], aside';
 
   // Privacy-preserving compatibility with the existing local-only Tampermonkey
@@ -1102,7 +1104,22 @@
     recordPlacement('hidden', reason, details);
   }
 
+  function appShellMenuAnchor(sidebar,bottomOfLogo) {
+    if(!sidebar.matches(APP_SHELL_SIDEBAR))return null;
+    const sr=sidebar.getBoundingClientRect();
+    for(const node of sidebar.querySelectorAll(APP_SHELL_NEW_CHAT)){
+      if(!node.isConnected||node.closest('[hidden],[inert],[aria-hidden="true"]'))continue;
+      const r=node.getBoundingClientRect(),cs=getComputedStyle(node);
+      if(cs.display==='none'||cs.visibility==='hidden'||r.width<30||r.height<12||
+         r.left<sr.left-2||r.right>sr.right+2||r.top<bottomOfLogo-5||
+         r.top>bottomOfLogo+Math.max(1800,innerHeight*2))continue;
+      return {node,index:0,top:r.top,appShell:true};
+    }
+    return null;
+  }
   function findMenuAnchor(sidebar, bottomOfLogo) {
+    const verified=appShellMenuAnchor(sidebar,bottomOfLogo);
+    if(verified)return verified;
     const nodes = sidebar.querySelectorAll('a, button, [role="button"]');
     const matches = [];
     for (const el of nodes) {
@@ -1141,42 +1158,90 @@
     return menu === header || menu === common ? null : menu;
   }
 
+  // The new app-shell can have horizontal/contents ancestors. Locate a
+  // measurable vertical insertion slot on the verified New Chat path.
+  function flowBoxGeometry(parent,x,availableWidth) {
+    const pr=parent.getBoundingClientRect(),cs=getComputedStyle(parent);
+    if(availableWidth<128||pr.width<125||pr.height<=0)return null;
+    const scale=parent.offsetWidth?pr.width/parent.offsetWidth:1;
+    if(!Number.isFinite(scale)||scale<=0)return null;
+    const contentLeft=pr.left+(parseFloat(cs.paddingLeft)||0)*scale;
+    const contentRight=pr.right-(parseFloat(cs.paddingRight)||0)*scale;
+    const start=Math.max(x,contentLeft);
+    const left=Math.max(0,Math.floor((start-contentLeft)/Math.max(.1,scale)));
+    const maxWidth=Math.min(MAX_BRAND_WIDTH,(availableWidth-Math.max(0,start-x))/Math.max(.1,scale),
+      (contentRight-start-5)/Math.max(.1,scale));
+    return Number.isFinite(maxWidth)&&maxWidth>=125&&maxWidth*scale>=125?{left,maxWidth}:null;
+  }
+  function appShellFlowMount(logo,anchor,sidebar,x,availableWidth) {
+    const bottom=logo.getBoundingClientRect().bottom,sr=sidebar.getBoundingClientRect();
+    const excluded='button,a,[role="button"],[role="menu"],[role="dialog"],[hidden],[inert],[aria-hidden="true"]';
+    let best=null;
+    for(let before=anchor,depth=0;before&&before!==sidebar&&depth<24;before=before.parentElement,depth++){
+      const parent=before.parentElement;
+      if(!parent||!sidebar.contains(parent)||before.contains(logo))break;
+      if(parent.closest(excluded)||host.contains(parent)||host.contains(before))continue;
+      const ps=getComputedStyle(parent),bs=getComputedStyle(before);
+      const vertical=(ps.display==='flex'&&ps.flexDirection==='column')||
+        ps.display==='block'||ps.display==='flow-root';
+      if(!vertical||ps.visibility==='hidden'||/^(absolute|fixed)$/.test(bs.position)||
+         (ps.display==='flex'&&ps.flexWrap!=='nowrap'))continue;
+      const br=bs.display==='contents'?anchor.getBoundingClientRect():before.getBoundingClientRect();
+      if(br.top<bottom-5||br.width<=0||br.height<=0||br.left<sr.left-2||br.right>sr.right+2)continue;
+      const pr=parent.getBoundingClientRect();
+      if(pr.left<sr.left-2||pr.right>sr.right+2)continue;
+      const geometry=flowBoxGeometry(parent,x,availableWidth);
+      if(!geometry)continue;
+      // No nested toolbar column, no native-node movement; prefer the
+      // outermost valid vertical slot ahead of the menu.
+      best={parent,before,...geometry};
+    }
+    return best;
+  }
   function mountDashboardInSidebar(logo, sidebar, x, availableWidth) {
     // React native menu remains structurally unchanged: insert a single normal
     // flow sibling ahead of its scroll area, so there is no overlay or guessing
     // an arbitrary amount of menu top margin.
     const anchor = findMenuAnchor(sidebar, logo.getBoundingClientRect().bottom);
-    const branch = anchor && menuBranchFor(logo, anchor.node, sidebar);
-    if (!anchor || !branch || branch.contains(logo) || host.contains(branch)) return false;
-    let parent = branch.parentElement;
-    let before = branch;
-    if (!parent) return false;
-    const pstyle = getComputedStyle(parent);
-    const horizontal = (pstyle.display.includes('flex') &&
-      !pstyle.flexDirection.startsWith('column')) ||
-      (pstyle.display.includes('grid') && pstyle.gridAutoFlow.startsWith('column'));
-    if (horizontal) {
-      // Nested scroll/menu branch should be vertical; never add a new column
-      // to a toolbar row. If that structure isn't safe, do not cover the UI.
-      if (branch.matches('button,a,[role="button"]')) return false;
-      parent = branch;
-      before = anchor.node.closest('button,a,[role="button"]') || anchor.node;
-      while (before.parentElement && before.parentElement !== parent) before = before.parentElement;
-      if (before.parentElement !== parent) return false;
+    if(!anchor)return false;
+    let parent,before,left,maxWidth;
+    if(anchor.appShell){
+      const slot=appShellFlowMount(logo,anchor.node,sidebar,x,availableWidth);
+      if(!slot)return false;
+      ({parent,before,left,maxWidth}=slot);
+    }else{
+      const branch = menuBranchFor(logo, anchor.node, sidebar);
+      if (!anchor || !branch || branch.contains(logo) || host.contains(branch)) return false;
+      parent = branch.parentElement;
+      before = branch;
+      if (!parent) return false;
+      const pstyle = getComputedStyle(parent);
+      const horizontal = (pstyle.display.includes('flex') &&
+        !pstyle.flexDirection.startsWith('column')) ||
+        (pstyle.display.includes('grid') && pstyle.gridAutoFlow.startsWith('column'));
+      if (horizontal) {
+        // Nested scroll/menu branch should be vertical; never add a new column
+        // to a toolbar row. If that structure isn't safe, do not cover the UI.
+        if (branch.matches('button,a,[role="button"]')) return false;
+        parent = branch;
+        before = anchor.node.closest('button,a,[role="button"]') || anchor.node;
+        while (before.parentElement && before.parentElement !== parent) before = before.parentElement;
+        if (before.parentElement !== parent) return false;
+      }
+      const pr = parent.getBoundingClientRect();
+      const cs = getComputedStyle(parent);
+      const scale = parent.offsetWidth ? pr.width / parent.offsetWidth : 1;
+      const contentLeft = pr.left + (parseFloat(cs.paddingLeft)||0)*scale;
+      const contentRight = pr.right - (parseFloat(cs.paddingRight)||0)*scale;
+      left = Math.max(0, Math.floor((x-contentLeft)/Math.max(.1,scale)));
+      maxWidth = Math.min(MAX_BRAND_WIDTH, availableWidth/Math.max(.1,scale),
+        (contentRight-x-5)/Math.max(.1,scale));
+      if (!Number.isFinite(maxWidth) || maxWidth < 125) return false;
     }
-    // Disconnect old listeners from outdated native branches before moving.
+    // Check dimensions before inserting the single owned host.
     if (host.parentElement !== parent || host.nextSibling !== before) {
       parent.insertBefore(host, before);
     }
-    const pr = parent.getBoundingClientRect();
-    const cs = getComputedStyle(parent);
-    const scale = parent.offsetWidth ? pr.width / parent.offsetWidth : 1;
-    const contentLeft = pr.left + (parseFloat(cs.paddingLeft)||0)*scale;
-    const contentRight = pr.right - (parseFloat(cs.paddingRight)||0)*scale;
-    const left = Math.max(0, Math.floor((x-contentLeft)/Math.max(.1,scale)));
-    const maxWidth = Math.min(MAX_BRAND_WIDTH, availableWidth/Math.max(.1,scale),
-      (contentRight-x-5)/Math.max(.1,scale));
-    if (!Number.isFinite(maxWidth) || maxWidth < 125) return false;
     const style = (name,value,priority='important') => {
       if (host.style.getPropertyValue(name)!==value || host.style.getPropertyPriority(name)!==priority)
         host.style.setProperty(name,value,priority);
@@ -1342,14 +1407,18 @@
     bindSource(logo,sidebar);
     host.dataset.mode=/codex/i.test(logo.getAttribute('aria-label')||logo.textContent||'')?'codex':'chatgpt';
     const mounted=mountDashboardInSidebar(logo,sidebar,x,available);
-    if(!mounted){hideWidget('flow-anchor-unavailable',measurements);return;}
+    if(!mounted){hideWidget('flow-anchor-unavailable',{...measurements,appShell:sidebar.matches(APP_SHELL_SIDEBAR)});return;}
     lifeMountState='in-native-flow';
     watchBounds(sidebar,bounds.header);
     bindSidebarObserver(sidebar);
     const menuItem=findMenuAnchor(sidebar,r.bottom);
     const menuTop=menuItem?.node.getBoundingClientRect().top ?? 0;
     snapProgressTracks();
-    const widgetBottom=host.getBoundingClientRect().bottom;
+    const widgetRect=host.getBoundingClientRect(),widgetBottom=widgetRect.bottom;
+    if(sidebar.matches(APP_SHELL_SIDEBAR)&&(widgetRect.width<125||widgetRect.height<=0||
+       widgetRect.top<logo.getBoundingClientRect().bottom-5)){
+      hideWidget('app-shell-flow-geometry-guard',measurements);return;
+    }
     if(menuTop && widgetBottom>menuTop+1){
       hideWidget('overlap-guard', {...measurements,menuTop,widgetBottom});return;
     }
@@ -1485,9 +1554,9 @@
     if (PAGE[RUNTIME_KEY]?.dispose === dispose) delete PAGE[RUNTIME_KEY];
   }
   PAGE[RUNTIME_KEY] = {
-    version: '3.11.55', dispose,
+    version: '3.11.56', dispose,
     diagnostics: () => ({
-      version: '3.11.55', ...placementReport,
+      version: '3.11.56', ...placementReport,
       hostConnected: host.isConnected,
       display: getComputedStyle(host).display,
       clockPresent: Boolean(shadow.querySelector('.clock')),

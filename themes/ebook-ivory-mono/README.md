@@ -1,3 +1,9 @@
+# Clock v3.11.56 — 신규 ChatGPT 사이드바 호환성 보완 (2026-12-11)
+
+- 사용자 진단: v3.11.55 host 생성, state=hidden, reason=flow-anchor-unavailable. 신규 aside.app-shell-left-panel 및 button[data-initial-home-action="new-chat"] 확인. 모드 버튼은 인식 중. 신규 메뉴 삽입 경로 실패에 대한 보완.
+- 새 app-shell에서 확인된 New Chat 속성을 우선 탐색. 해당 버튼 조상 경로의 실제 세로 레이아웃과 폭을 검증하고 display:contents 래퍼는 삽입 참조로만 사용. 가로 toolbar/미검증 grid/좁거나 숨겨진 영역은 제외. 기존 겹침 방지와 신규 헤더 기하 가드 적용. 이전 탐색·삽입 경로 유지.
+- CSS, Status, Indicators, Mapper, Calendar, 기존 Clock 계산/개인 설정/날씨/시각 디자인 변경 없음. 추가 타이머·감시·네트워크·권한 없음. JS 구문 및 12개 합성 선택/배치 조건 통과. 실제 로그인 DOM 전체와 브라우저 시각 검증은 별도 사용자 확인 필요. 이전 커밋 4716b48ace6cb7ff5b07e33180d41dcdcd9cc22d 보존. 기존 업데이트 URL 유지.
+
 # Indicators v0.3.24 — 스크롤 경합 완화 / 표시 연산 경량화
 
 - 기준 b14ba37640195f0967278afff5e0e331198ea9c8 (0.3.23). 기존 CSS, Clock, Status, Mapper 및 모든 색·글꼴·카운터·역할·검색·입력 구조 유지. 스크롤 중 발생한 비긴급 NAV/SENT/HEADER 표시 패스를 110ms 정지 구간으로 병합하고, 요청 후 180ms의 의도적 대기 상한을 적용. 화면 프레임/브라우저 스케줄링에 따른 추가 지연은 별도. 실제 페이지 이동, 최초/복귀, 입력/첨부 레이아웃은 즉시 경로 유지. 기존 수동/자동 스크롤 위치 처리 및 Status 증거 감시/통신은 변경하지 않음.
