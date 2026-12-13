@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo E-book · Role Indicators & Clock Skin
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      0.3.24
+// @version      0.3.25
 // @description  E-book role markers, sidebar presentation, outline and safe composer attachment layout. No editable text mutation; Clock owns its first paint.
 // @match        https://chatgpt.com/*
 // @run-at       document-start
@@ -681,13 +681,9 @@
   }
 
 
-  /* Project counters: local native DOM only, no API calls, pagination clicks,
-     storage, conversation content reads, or data changes. Exact totals from
-     explicit native metadata, otherwise a complete loaded group, or N+/?. */
-  const countHosts=new Map();
-  const dotInsets=new WeakMap();
-  const totalAttrs=['data-conversation-count','data-thread-count','data-chat-count',
-    'data-total-conversations','data-total-threads','data-total-chats'];
+  /* Project counts removed: the collapsed/paginated DOM cannot guarantee a
+     current total. Keep the shared scope/key helpers for native chat sorting
+     and recent-section identification, not for counting. */
   const countLinkSelector='a[href*="/c/"],[data-sidebar-archive-chatgpt-id]';
   function nativeProjectScope(row) {
     const local=row.closest('[data-sidebar-project-kind="local"]');
@@ -713,64 +709,14 @@
     }
     return local;
   }
-  function explicitProjectTotal(row,group,loaded) {
-    for(const el of [row,group])for(const attr of totalAttrs) {
-      const v=el.getAttribute(attr);
-      if(v!==null&&/^\d{1,7}$/u.test(v)&&Number(v)>=loaded)return Number(v);
-    }
-    return null;
-  }
   function conversationKey(el) {
     const href=el.getAttribute('href')||'';
     const match=href.match(/\/c\/([^/?#]+)/u);
     return match?.[1]||el.getAttribute('data-sidebar-archive-chatgpt-id')||null;
   }
-  // v0.2.26: cap the displayed glyph at 9, not the underlying count.
-  // Overflow requires positive evidence of at least ten conversations;
-  // an unresolved nine-item lower bound alone must not change the fill.
-  function formatProjectCount(count,kind) {
-    const known=Number.isSafeInteger(count)&&count>=0;
-    return {label:known?String(Math.min(9,count)):'?',
-      kind:known?kind:'unknown',count:known?count:null,overflow:known&&count>9};
-  }
-  function countProjectState(loaded,total,expanded,more,busy,empty,scopeKnown) {
-    if(total!==null)return formatProjectCount(total,'exact');
-    if(!scopeKnown)return formatProjectCount(null,'unknown');
-    if(busy||expanded===false||more||(!loaded&&!empty&&expanded!==true))
-      return loaded?formatProjectCount(loaded,'partial'):formatProjectCount(null,'unknown');
-    if(loaded||empty||expanded===true)return formatProjectCount(loaded,'exact');
-    return formatProjectCount(null,'unknown');
-  }
-  function readProjectCount(row) {
-    const group=nativeProjectScope(row);
-    if(!group)return formatProjectCount(null,'unknown');
-    const ids=new Set();
-    for(const el of group.querySelectorAll(countLinkSelector)) {
-      if(el.closest('[data-ebook-project-count]'))continue;
-      const nearest=el.closest('[data-sidebar-project-kind="local"]');
-      if(nearest&&nearest!==row.closest('[data-sidebar-project-kind="local"]'))continue;
-      const key=conversationKey(el);
-      if(key)ids.add(key);
-    }
-    const expandedValue=row.getAttribute('aria-expanded')||
-      row.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')||
-      group.getAttribute('aria-expanded');
-    const expanded=expandedValue==='true'?true:expandedValue==='false'?false:null;
-    const controls=[...group.querySelectorAll('button,a,[role="button"]')];
-    const more=controls.some(el=>{
-      const label=normalizeLabel(el.textContent);
-      const aria=normalizeLabel(el.getAttribute('aria-label'));
-      return /^(?:더\s*보기|더\s*많이\s*보기|모두\s*보기|Show more|Load more|View all|See all)(?:\s*\(\d+\))?$/iu.test(label)||
-        /^(?:더\s*보기|더\s*많이\s*보기|모두\s*보기|Show more|Load more|View all|See all)(?:\s*\(\d+\))?$/iu.test(aria);
-    })||group.getAttribute('data-has-more')==='true'||!!group.querySelector('[data-has-more="true"]');
-    const busy=group.getAttribute('aria-busy')==='true'||!!group.querySelector('[aria-busy="true"],[role="progressbar"]');
-    const empty=!!group.querySelector('[data-testid="project-empty-state"],[data-testid="empty-conversations"]');
-    return countProjectState(ids.size,explicitProjectTotal(row,group,ids.size),expanded,more,busy,empty,true);
-  }
-  // v0.2.30: keep badges in a separate, noninteractive layer. The native
-  // project button may be narrower than the Dot axis or clip its children.
-  const countLayers=new Map(),countLooks=new WeakMap(),badgeAppearance=new WeakMap();
-  let countPositionFrame=0;
+  // Retain the existing rail compatibility marker and native Dot typography.
+  const presentationRails=new Set();
+  let topPositionFrame=0,legacyCountsCleaned=false;
   function validCountRail(el) {
     const r=visibleBox(el);
     return !!r&&r.width>=110&&r.width<=720&&r.height>=90&&r.left>=-4&&r.left<=180&&
@@ -812,179 +758,47 @@
     }
     return validCountRail(known)?known:fallback;
   }
-  const fallbackCountAppearance=Object.freeze({'--eb-count-diameter':'19px','--eb-count-bg':'#C9CDCF',
-    '--eb-count-border':'0 solid transparent','--eb-count-ink':'#292D30',
-    '--eb-count-font':'var(--eb-mono)','--eb-count-font-size':'11px','--eb-count-weight':'500'});
-  function counterAppearance(ref) {
-    const fallback=fallbackCountAppearance;
-    if(!ref)return fallback;
-    const box=getComputedStyle(ref.circle),num=getComputedStyle(ref.number),r=ref.circle.getBoundingClientRect();
-    if(r.width<12||r.width>36||r.height<12||r.height>36)return fallback;
-    return {'--eb-count-diameter':Math.round(r.height*10)/10+'px',
-      '--eb-count-bg':box.backgroundColor,'--eb-count-border':'0 solid transparent',
-      '--eb-count-ink':num.color,'--eb-count-font':num.fontFamily,
-      '--eb-count-font-size':num.fontSize,'--eb-count-weight':num.fontWeight};
+  // No project conversation totals, badges, coordinate layers or hover
+  // listeners. The old count-rail attribute remains only a compatibility
+  // hook for approved sidebar typography, clipping and scrollbars.
+  function cleanupLegacyProjectBadges(){
+    if(legacyCountsCleaned)return;
+    legacyCountsCleaned=true;
+    for(const node of document.querySelectorAll('[data-ebook-project-count-layer="true"],[data-ebook-project-count]'))node.remove();
+    for(const node of document.querySelectorAll('[data-ebook-count-host]'))node.removeAttribute('data-ebook-count-host');
+    for(const node of document.querySelectorAll('[data-ebook-count-rail="true"]'))presentationRails.add(node);
   }
-  function countLayer(rail) {
-    let layer=countLayers.get(rail);
-    if(!layer) {
-      layer=document.createElement('div');layer.setAttribute('data-ebook-project-count-layer','true');
-      layer.setAttribute('aria-hidden','true');countLayers.set(rail,layer);
-    }
-    if(layer.parentElement!==rail)rail.appendChild(layer);
-    if(!rail.hasAttribute('data-ebook-count-rail'))rail.setAttribute('data-ebook-count-rail','true');
-    return layer;
-  }
-  function restoreProjectCount(row,record) {
-    record.badge.remove();countHosts.delete(row);
-  }
-  function pruneCountLayers() {
-    const used=new Set([...countHosts.values()].map(x=>x.rail));
-    for(const [rail,layer] of countLayers)if(!rail.isConnected||!used.has(rail)) {
-      layer.remove();countLayers.delete(rail);
-      if(rail.isConnected)rail.removeAttribute('data-ebook-count-rail');
-    }
-  }
-  // Read the shared clipping geometry once per position pass, then write
-  // every badge together. No read-after-write layout loop on scrolling.
-  let cachedCountReference=null;
-  function currentCountReference() {
-    if(cachedCountReference?.circle?.isConnected&&cachedCountReference?.dot?.isConnected&&cachedCountReference?.number?.isConnected)return cachedCountReference;
-    return cachedCountReference=findDotCountReference();
-  }
-  function countViewport(row,rail,rr,baseTop,clips) {
-    let top=baseTop,bottom=rr.bottom;
-    for(let p=row.parentElement;p&&p!==rail;p=p.parentElement) {
-      if(!clips.has(p)) {
-        const overflow=getComputedStyle(p).overflowY;
-        clips.set(p,/^(auto|scroll|overlay|hidden|clip)$/u.test(overflow)?{overflow,r:p.getBoundingClientRect()}:null);
-      }
-      const clip=clips.get(p);
-      if(!clip)continue;
-      const {overflow,r}=clip;
-      if(/^(hidden|clip)$/u.test(overflow)&&(r.height<60||r.width<rr.width*.6))continue;
-      top=Math.max(top,r.top);bottom=Math.min(bottom,r.bottom);
-    }
-    return {top,bottom};
-  }
-  function countCoordinates(center,y,diameter,rr,viewport,lr,layerWidth,layerHeight) {
-    const rad=diameter/2;
-    if(!Number.isFinite(center)||!Number.isFinite(y)||center-rad<rr.left||center+rad>rr.right||
-       y-rad<viewport.top||y+rad>viewport.bottom||lr.width<=0||lr.height<=0)return null;
-    return {x:(center-lr.left)*layerWidth/lr.width,y:(y-lr.top)*layerHeight/lr.height};
-  }
-  function setCountHidden(badge,hidden) {
-    const value=hidden?'true':'false';
-    if(badge.getAttribute('data-ebook-count-hidden')!==value)badge.setAttribute('data-ebook-count-hidden',value);
-  }
-  function positionProjectCounts(ref=currentCountReference(),refreshAppearance=false) {
-    const boxes=new Map(),clips=new Map(),plans=[];
-    const dotRect=ref?.circle?.getBoundingClientRect(),labelRect=ref?.dot?.getBoundingClientRect();
-    for(const [row,item] of countHosts) {
-      const {badge,rail,layer,title}=item;
-      if(!row.isConnected||!rail.isConnected||!title.isConnected){plans.push({badge,hidden:true});continue;}
-      let g=boxes.get(rail);
-      if(!g) {
-        const rr=rail.getBoundingClientRect(),lr=layer.getBoundingClientRect();
-        let appearance=countLooks.get(rail)||counterAppearance(null),center=rr.right-(dotInsets.get(rail)??22),baseTop=rr.top;
-        if(dotRect&&dotRect.left>=rr.left&&dotRect.right<=rr.right) {
-          center=dotRect.left+dotRect.width/2;dotInsets.set(rail,rr.right-center);
-          if(refreshAppearance||!countLooks.has(rail)) {
-            appearance=counterAppearance(ref);countLooks.set(rail,appearance);
-          }
-        }
-        const band=parseFloat(rail.style.getPropertyValue('--eb-sidebar-top-height'));
-        if(Number.isFinite(band))baseTop=Math.max(baseTop,rr.top+band);
-        if(labelRect&&ref&&rail.contains(ref.dot))baseTop=Math.max(baseTop,labelRect.bottom+3);
-        g={rr,lr,center,baseTop,appearance,diameter:parseFloat(appearance['--eb-count-diameter']),lw:layer.offsetWidth,lh:layer.offsetHeight};boxes.set(rail,g);
-      }
-      const r=visibleBox(row),tr=visibleBox(title);
-      if(!tr){plans.push({badge,hidden:true});continue;}
-      const y=r&&r.height>=12&&r.height<=70?(r.top+r.bottom)/2:(tr.top+tr.bottom)/2;
-      const viewport=countViewport(row,rail,g.rr,g.baseTop,clips);
-      const p=countCoordinates(g.center,y,g.diameter,g.rr,viewport,g.lr,g.lw,g.lh);
-      if(!p){plans.push({badge,hidden:true});continue;}
-      plans.push({badge,p,appearance:g.appearance,hidden:row.matches(':hover,:focus-within')});
-    }
-    for(const {badge,p,appearance,hidden} of plans) {
-      if(p) {
-        // The badge is our own node. Geometry changes on scroll; its palette
-        // and font do not. Reapply appearance only when the reference changes.
-        if(badgeAppearance.get(badge)!==appearance){
-          for(const [k,v] of Object.entries(appearance))makeImportant(badge,k,v);
-          badgeAppearance.set(badge,appearance);
-        }
-        makeImportant(badge,'--eb-count-x',Math.round(p.x*10)/10+'px');
-        makeImportant(badge,'--eb-count-y',Math.round(p.y*10)/10+'px');
-      }
-      setCountHidden(badge,hidden);
-    }
-  }
-  function queueProjectCountPosition(event) {
-    if(disposed||document.hidden||(!countHosts.size&&!topBands.size))return;
-    const target=event?.target;
-    if(event&&event.type==='scroll'&&target!==document&&target!==document.documentElement&&
-       ![...countLayers.keys(),...topBands.keys()].some(r=>r.contains(target)))return;
-    if(event&&event.type!=='scroll'&&event.type!=='resize') {
-      const from=target?.closest?.(PROJECT_ROW)||null,to=event.relatedTarget?.closest?.(PROJECT_ROW)||null;
-      // Moving between nested spans/icons inside the same project row
-      // does not change its badge hover/focus state.
-      if(from===to)return;
-    }
-    if(!countPositionFrame)countPositionFrame=requestAnimationFrame(()=>{countPositionFrame=0;refreshPositionNow();});
-  }
-  // Apply directly to our own noninteractive badges, independent of
-  // the installed Stylus version. No changes to native Dot or focus rings.
-  function forceBorderlessCount(badge) {
-    if(badge.style.getPropertyValue('border-style')!=='none'||
-       badge.style.getPropertyPriority('border-style')!=='important')
-      badge.style.setProperty('border','0 none transparent','important');
-    if(badge.style.getPropertyValue('outline-style')!=='none'||
-       badge.style.getPropertyPriority('outline-style')!=='important')
-      badge.style.setProperty('outline','0 none transparent','important');
-    makeImportant(badge,'box-shadow','none');
-    makeImportant(badge,'background-image','none');
-  }
-  function markProjectCounts() {
-    const ref=findDotCountReference(),live=new Set();
-    // The geometry detector already identifies the actual native Dot digit.
-    // Mark only that text leaf for shared typography, never the circle wrapper.
-    // Unlike data-ebook-dot-counter, this marker has no shape or fill rules.
+  function markSidebarRailPresentation(){
+    cleanupLegacyProjectBadges();
+    const ref=findDotCountReference(),next=new Set();
     syncPresentationMarks('data-ebook-count-number',new Map(ref?.number?[[ref.number,'dot']]:[]));
-    for(const row of document.querySelectorAll(PROJECT_ROW)) {
+    for(const row of document.querySelectorAll(PROJECT_ROW)){
       const title=row.querySelector('[data-marquee-content="true"]');
+      if(!title||!visibleBox(title))continue;
       const rail=projectRail(row,ref);
-      if(!title||!visibleBox(title)||!rail)continue;
-      const state=readProjectCount(row),layer=countLayer(rail);
-      live.add(row);
-      let item=countHosts.get(row);
-      if(item&&item.rail!==rail){restoreProjectCount(row,item);item=null;}
-      if(!item) {
-        const badge=document.createElement('span');badge.setAttribute('data-ebook-project-count','');
-        badge.setAttribute('aria-hidden','true');badge.setAttribute('data-ebook-count-hidden','true');
-        item={badge,rail,layer,title};countHosts.set(row,item);
-      }
-      item.title=title;item.layer=layer;
-      const {badge}=item;
-      forceBorderlessCount(badge);
-      if(badge.parentElement!==layer)layer.appendChild(badge);
-      if(badge.textContent!==state.label)badge.textContent=state.label;
-      for(const [k,v] of Object.entries({'data-ebook-count-state':state.kind,
-        'data-ebook-count-overflow':state.overflow?'true':'false',
-        'data-ebook-count-confirmed':state.count===null?'':String(state.count)}))
-        if(badge.getAttribute(k)!==v)badge.setAttribute(k,v);
+      if(rail)next.add(rail);
     }
-    for(const [row,record] of countHosts)if(!live.has(row)||!row.isConnected)restoreProjectCount(row,record);
-    pruneCountLayers();cachedCountReference=ref;positionProjectCounts(ref,true);syncPositionResizeTargets(ref);
+    for(const rail of presentationRails)if(!next.has(rail))rail.removeAttribute('data-ebook-count-rail');
+    presentationRails.clear();
+    for(const rail of next){
+      if(rail.getAttribute('data-ebook-count-rail')!=='true')rail.setAttribute('data-ebook-count-rail','true');
+      presentationRails.add(rail);
+    }
+    syncPositionResizeTargets(ref);
   }
-  function restoreProjectCounts() {
-    if(countPositionFrame)cancelAnimationFrame(countPositionFrame);countPositionFrame=0;
-    for(const type of ['scroll','pointerover','pointerout','focusin','focusout'])
-      document.removeEventListener(type,queueProjectCountPosition,true);
-    for(const [row,record] of countHosts)restoreProjectCount(row,record);
-    pruneCountLayers();cachedCountReference=null;
+  function queueSidebarTopPosition(event){
+    if(disposed||document.hidden||!topBands.size)return;
+    const target=event?.target;
+    if(event?.type==='scroll'&&target!==document&&target!==document.documentElement&&
+       ![...topBands.keys()].some(r=>r.contains(target)))return;
+    if(!topPositionFrame)topPositionFrame=requestAnimationFrame(()=>{topPositionFrame=0;refreshPositionNow();});
   }
-
+  function restoreSidebarRailPresentation(){
+    if(topPositionFrame)cancelAnimationFrame(topPositionFrame);topPositionFrame=0;
+    document.removeEventListener('scroll',queueSidebarTopPosition,true);
+    for(const rail of presentationRails)rail.removeAttribute('data-ebook-count-rail');
+    presentationRails.clear();
+  }
 
   /* v0.2.37 — recent section hierarchy. Read native sidebar headings only.
      Never infer "recent" merely from missing role glyph/project membership. */
@@ -1448,7 +1262,7 @@
     observer.disconnect();
     observedRoots = roots;
     for (const root of roots) observer.observe(root,{subtree:true,childList:true,characterData:true,
-      attributes:true,attributeFilter:['aria-expanded','aria-busy','data-has-more','data-conversation-count','data-chat-count','data-thread-count','data-total-conversations','data-total-threads','data-total-chats','aria-current','aria-selected','data-selected','data-jaroo-selected','data-pinned','data-sidebar-pinned','data-is-pinned']});
+      attributes:true,attributeFilter:['aria-expanded','aria-busy','data-has-more','aria-current','aria-selected','data-selected','data-jaroo-selected','data-pinned','data-sidebar-pinned','data-is-pinned']});
     // Actual geometry targets are reconciled after the project overlays are mounted.
   }
 
@@ -1494,12 +1308,9 @@
   const navResizeTargets=new Set();
   let resizeReconcileTimer=0;
   function refreshPositionNow() {
-    if(disposed||document.hidden||(!countHosts.size&&!topBands.size))return;
-    if(countPositionFrame){cancelAnimationFrame(countPositionFrame);countPositionFrame=0;}
-    timed('position',()=>{
-      positionFixedSidebarTop();
-      positionProjectCounts();
-    });
+    if(disposed||document.hidden||!topBands.size)return;
+    if(topPositionFrame){cancelAnimationFrame(topPositionFrame);topPositionFrame=0;}
+    timed('position',positionFixedSidebarTop);
   }
   function scheduleResizeReconcile() {
     if(disposed||document.hidden)return;
@@ -1516,9 +1327,9 @@
   }
   const navResizeObserver=typeof ResizeObserver==='function'?
     new ResizeObserver(onSidebarGeometryResize):null;
-  function syncPositionResizeTargets(ref=cachedCountReference) {
+  function syncPositionResizeTargets(ref=null) {
     if(!navResizeObserver)return;
-    const next=new Set([...observedRoots,...countLayers.keys(),...countLayers.values(),...topBands.keys()]);
+    const next=new Set([...observedRoots,...presentationRails,...topBands.keys()]);
     for(const [rail,{n,dot}] of topBands){
       const clock=rail.querySelector('#'+CLOCK_HOST);
       if(clock)next.add(clock);
@@ -1529,7 +1340,7 @@
     // inside a wrapper whose outer sidebar dimensions remain unchanged.
     for(let el=ref?.circle,depth=0;el&&depth<8&&el!==document.body&&el!==document.documentElement;el=el.parentElement,depth++) {
       next.add(el);
-      if(countLayers.has(el)||topBands.has(el)||observedRoots.includes(el))break;
+      if(presentationRails.has(el)||topBands.has(el)||observedRoots.includes(el))break;
     }
     for(const el of navResizeTargets)if(!next.has(el)||!el.isConnected){
       navResizeObserver.unobserve(el);navResizeTargets.delete(el);
@@ -2453,7 +2264,7 @@
       sortSidebarOrder();
       markFixedSidebarTop();
       markProjectTitles();
-      markProjectCounts();
+      markSidebarRailPresentation();
       attachObservers();
       queueRoleDotPixels();
     });
@@ -2557,7 +2368,7 @@
   function onRouteOrResize(event) {
     if(event?.type==='resize') {
       queueRoleDotPixels();
-      queueProjectCountPosition(event);
+      queueSidebarTopPosition(event);
       scheduleResizeReconcile();
     } else {
       clearTimeout(resizeReconcileTimer);resizeReconcileTimer=0;
@@ -2620,7 +2431,7 @@
     restoreOpticalSidebarText();
     restorePromptTypography();
     restoreQuickDotTypography();
-    restoreProjectCounts();
+    restoreSidebarRailPresentation();
     restoreFixedSidebarTop();
     restoreNotebookMarks();
     document.querySelectorAll('[data-ebook-quick-label]').forEach(n=>n.removeAttribute('data-ebook-quick-label'));
@@ -2659,7 +2470,7 @@
       clearTimeout(roleDotScrollTimer);roleDotScrollTimer=0;
       cancelVisualDelay();visualScrollAt=-Infinity;
       if(frame){cancelAnimationFrame(frame);frame=0;}
-      if(countPositionFrame){cancelAnimationFrame(countPositionFrame);countPositionFrame=0;}
+      if(topPositionFrame){cancelAnimationFrame(topPositionFrame);topPositionFrame=0;}
       if(roleDotPixelFrame){cancelAnimationFrame(roleDotPixelFrame);roleDotPixelFrame=0;}
       dirty|=ALL;
       return;
@@ -2677,8 +2488,7 @@
   document.addEventListener('DOMContentLoaded',onRouteOrResize,{once:true});
   document.addEventListener('visibilitychange', onVisibility);
   document.addEventListener('click',onModeInteraction,true);
-  for(const type of ['scroll','pointerover','pointerout','focusin','focusout'])
-    document.addEventListener(type,queueProjectCountPosition,true);
+  document.addEventListener('scroll',queueSidebarTopPosition,{capture:true,passive:true});
   for(const type of ['change','drop','paste'])document.addEventListener(type,onUploadIntent,true);
   document.addEventListener('load',onComposerImageLoad,true);
   for(const type of ['compositionstart','compositionend','beforeinput','input','focusout'])document.addEventListener(type,observeEditing,true);
@@ -2724,7 +2534,7 @@
   }
 
   window[RUNTIME] = {
-    version:'0.3.24',dispose,refresh:schedule,outlineDiagnostic,
-    diagnostics:() => ({...errors,sorting:{...sidebarSortDiagnostics,styledRows:sidebarSortSaved.size},roots:observedRoots.length,clockSkinned:document.getElementById(CLOCK_HOST)?.getAttribute('data-ebook-clock-ready')==='true',dotMarkers:document.querySelectorAll('[data-ebook-dot-counter="true"]').length,quickNavMarkers:[...document.querySelectorAll('[data-ebook-quick-label]')].map(n=>({kind:n.getAttribute('data-ebook-quick-label'),font:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundImage})),effortMarkers:document.querySelectorAll('[data-ebook-effort-picker="true"]').length,headerMarkers:document.querySelectorAll('[data-ebook-active-title="true"]').length,uploadDivider:!!document.querySelector('[data-ebook-upload-divider="true"]'),firstPaintNav:getComputedStyle(document.documentElement).getPropertyValue('--eb-first-paint-nav').trim()==='1',opticalLeaves:opticalFontOriginal.size,opticalProjectTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-project-optical-size').trim(),opticalChatTarget:'15.333px',projectWeightLeaves:projectWeightOriginal.size,composerFrames:'css-only',mutedComposerFrames:0,promptTextLeaves:promptTypeOriginal.size,promptOpticalTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-prompt-optical-size').trim(),sentPromptTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-user-sent-optical-size').trim(),projectMarkers:[...document.querySelectorAll('[data-ebook-project-marker]')].map(n=>n.getAttribute('data-ebook-project-marker')),sidebarSeams:document.querySelectorAll('[data-ebook-sidebar-seam="true"]').length,workSwitcher: [...document.querySelectorAll('[data-ebook-switch-tab]')].map(n=>n.getAttribute('data-ebook-switch-tab')),projectCounts:[...document.querySelectorAll('[data-ebook-project-count]')].map(n=>({value:n.textContent,state:n.getAttribute('data-ebook-count-state'),overflow:n.getAttribute('data-ebook-count-overflow')==='true',confirmed:n.getAttribute('data-ebook-count-confirmed')===''?null:Number(n.getAttribute('data-ebook-count-confirmed'))})),lastPassMs:{...timings},performance:{events:{...perfEvents},passes:Object.fromEntries(Object.entries(perfPasses).map(([k,v])=>[k,{runs:v.runs,averageMs:Math.round(v.totalMs/v.runs*100)/100,peakMs:Math.round(v.peakMs*100)/100}]))},fixedSidebarTop:[...topBands.values()].map(n=>({height:n.height,visible:getComputedStyle(n.strip).visibility==='visible',pattern:getComputedStyle(n.strip).backgroundImage})),projectCountBorders:[...document.querySelectorAll('[data-ebook-project-count]')].map(n=>({border:getComputedStyle(n).borderTopWidth,style:getComputedStyle(n).borderTopStyle,outline:getComputedStyle(n).outlineStyle})),projectCountLayers:countLayers.size,positionResizeTargets:navResizeTargets.size,visibleProjectCounts:[...document.querySelectorAll('[data-ebook-project-count]')].filter(n=>getComputedStyle(n).visibility!=='hidden').length,projectCountAxis:findDotCountReference()?.circle.getBoundingClientRect().left??null,fontAudit:fontAudit()})
+    version:'0.3.25',dispose,refresh:schedule,outlineDiagnostic,
+    diagnostics:() => ({...errors,sorting:{...sidebarSortDiagnostics,styledRows:sidebarSortSaved.size},roots:observedRoots.length,clockSkinned:document.getElementById(CLOCK_HOST)?.getAttribute('data-ebook-clock-ready')==='true',dotMarkers:document.querySelectorAll('[data-ebook-dot-counter="true"]').length,quickNavMarkers:[...document.querySelectorAll('[data-ebook-quick-label]')].map(n=>({kind:n.getAttribute('data-ebook-quick-label'),font:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundImage})),effortMarkers:document.querySelectorAll('[data-ebook-effort-picker="true"]').length,headerMarkers:document.querySelectorAll('[data-ebook-active-title="true"]').length,uploadDivider:!!document.querySelector('[data-ebook-upload-divider="true"]'),firstPaintNav:getComputedStyle(document.documentElement).getPropertyValue('--eb-first-paint-nav').trim()==='1',opticalLeaves:opticalFontOriginal.size,opticalProjectTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-project-optical-size').trim(),opticalChatTarget:'15.333px',projectWeightLeaves:projectWeightOriginal.size,composerFrames:'css-only',mutedComposerFrames:0,promptTextLeaves:promptTypeOriginal.size,promptOpticalTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-prompt-optical-size').trim(),sentPromptTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-user-sent-optical-size').trim(),projectMarkers:[...document.querySelectorAll('[data-ebook-project-marker]')].map(n=>n.getAttribute('data-ebook-project-marker')),sidebarSeams:document.querySelectorAll('[data-ebook-sidebar-seam="true"]').length,workSwitcher: [...document.querySelectorAll('[data-ebook-switch-tab]')].map(n=>n.getAttribute('data-ebook-switch-tab')),projectCounterEnabled:false,projectCounts:[],lastPassMs:{...timings},performance:{events:{...perfEvents},passes:Object.fromEntries(Object.entries(perfPasses).map(([k,v])=>[k,{runs:v.runs,averageMs:Math.round(v.totalMs/v.runs*100)/100,peakMs:Math.round(v.peakMs*100)/100}]))},fixedSidebarTop:[...topBands.values()].map(n=>({height:n.height,visible:getComputedStyle(n.strip).visibility==='visible',pattern:getComputedStyle(n.strip).backgroundImage})),projectCountBorders:[],projectCountLayers:0,positionResizeTargets:navResizeTargets.size,visibleProjectCounts:0,projectCountAxis:null,fontAudit:fontAudit()})
   };
 })();
