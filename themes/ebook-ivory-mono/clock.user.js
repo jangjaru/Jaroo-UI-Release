@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo's Company · Sidebar Live Clock
 // @namespace    jaroo.local.chatgpt
-// @version      3.11.57
+// @version      3.11.58
 // @description  E-book first-paint dashboard, local Life Clock profile and LCD clock; no legacy theme or remote font.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -196,6 +196,8 @@
       /* Monochrome Jaroo identity, inline SVG in the existing brand button. */
       .jaroo-brand-emblem{display:block;width:32px;height:32px;flex:0 0 auto;max-width:100%;pointer-events:none}
       @container jaroo-dashboard (max-width:184px){.jaroo-brand-emblem{width:26px;height:26px}}
+      :host([data-jaroo-brand-in-header="true"]) .jaroo-brand-emblem{display:none}
+      :host([data-jaroo-brand-in-header="true"]) .brand-word{padding-block-start:var(--jaroo-header-title-gap,0px)}
       .brand-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .38em;font:700 24px/1.02 var(--font);font-synthesis:weight;letter-spacing:-.045em;text-align:left;min-width:0;max-width:100%}
       .brand-title span{max-width:100%;overflow-wrap:anywhere}
       /* Approved A: pink felt-tip highlight, behind the lower half of Jaroo's only.
@@ -960,6 +962,22 @@
       opacity: 0 !important;
       pointer-events: none !important;
     }
+    html body [${SOURCE_ATTR}="v3"][data-jaroo-brand-header="true"]{
+      opacity:1!important;pointer-events:auto!important;position:relative!important;
+      overflow:visible!important;color:transparent!important;-webkit-text-fill-color:transparent!important;
+      text-shadow:none!important;
+    }
+    html body [${SOURCE_ATTR}="v3"][data-jaroo-brand-header="true"] > *{
+      visibility:hidden!important;
+    }
+    html body [${SOURCE_ATTR}="v3"][data-jaroo-brand-header="true"]::after{
+      content:""!important;position:absolute!important;display:block!important;visibility:visible!important;
+      left:var(--jaroo-emblem-x)!important;top:var(--jaroo-emblem-y)!important;
+      width:var(--jaroo-emblem-w)!important;height:var(--jaroo-emblem-h)!important;
+      margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;
+      background:transparent url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20aria-hidden%3D%22true%22%20focusable%3D%22false%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23000000%22%2F%3E%3Cpath%20fill%3D%22%23FFFFFF%22%20d%3D%22M7%2010h11v4H7zM22%2010h4v7c0%204.5-3%207-7.5%207H7v-4h11.5c2.2%200%203.5-1%203.5-3z%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat!important;
+      transform:none!important;opacity:1!important;pointer-events:auto!important;z-index:1!important;
+    }
   `;
   document.head.appendChild(stylesheet);
 
@@ -1031,7 +1049,95 @@
   let hiddenSource = null;
   let sourceState = null;
 
+  // Reuse the now-empty native mode button as a safe header logo slot.
+  // The full dashboard stays in normal flow below the native header.
+  const HEADER_BRAND_ATTR='data-jaroo-brand-header';
+  const HEADER_BRAND_PROPS=['--jaroo-emblem-x','--jaroo-emblem-y','--jaroo-emblem-w','--jaroo-emblem-h'];
+  let headerBrandState=null;
+  function sourceAccessibility(target,visible){
+    for(const name of ['tabindex','aria-hidden']){
+      const value=visible?sourceState?.[name]:(name==='tabindex'?(nativeControl?'-1':sourceState?.tabindex):'true');
+      if(value==null){if(target.hasAttribute(name))target.removeAttribute(name);}
+      else if(target.getAttribute(name)!==value)target.setAttribute(name,value);
+    }
+  }
+  function clearHeaderBrand(){
+    if(headerBrandState){
+      const {target,prior}=headerBrandState;
+      target.removeAttribute(HEADER_BRAND_ATTR);
+      for(const [name,value,priority] of prior){
+        if(value)target.style.setProperty(name,value,priority);else target.style.removeProperty(name);
+      }
+      if(target===hiddenSource)sourceAccessibility(target,false);
+      headerBrandState=null;
+    }
+    host.removeAttribute('data-jaroo-brand-in-header');
+    host.style.removeProperty('--jaroo-header-title-gap');
+  }
+  function headerBrandPlan(source,widget,icons,clip,scale,preferred){
+    if(!icons.length||!Number.isFinite(scale)||scale<=0||!Number.isFinite(preferred)||preferred<24)return null;
+    const y=Math.min(...icons.map(i=>i.top));
+    if(icons.some(i=>Math.abs(i.top-y)>5*scale))return null;
+    const x=widget.left;
+    if(x<source.left-2||x<clip.left-1||y<source.top-4*scale||y<clip.top-1||
+       y>source.bottom||widget.top-y>100*scale||widget.top<y-2)return null;
+    const right=Math.min(source.right+2,clip.right,...icons.map(i=>i.left-6*scale));
+    // Retain the approved size whenever possible; fit only in a verified
+    // narrow header, never let the mark cover a neighboring native control.
+    const size=Math.min(preferred*scale,right-x,clip.bottom-y,widget.top+8*scale-y);
+    if(!Number.isFinite(size)||size<24*scale)return null;
+    const gap=Math.max(0,(y+size-widget.top)/scale+6);
+    return {x,y,size,gap};
+  }
+  function syncHeaderBrand(logo,sidebar){
+    const target=nativeControl;
+    if(!target||!(target===logo||target.contains(logo))||!sidebar.matches(APP_SHELL_SIDEBAR)||
+       !target.matches(LOGO)||sourceState?.['aria-hidden']==='true'){
+      clearHeaderBrand();return;
+    }
+    const ts=getComputedStyle(target),sr=target.getBoundingClientRect(),wr=host.getBoundingClientRect();
+    const sx=sr.width/target.offsetWidth,sy=sr.height/target.offsetHeight,hs=wr.width/host.offsetWidth;
+    if(!['static','relative'].includes(ts.position)||![sx,sy,hs].every(v=>Number.isFinite(v)&&v>0)){
+      clearHeaderBrand();return;
+    }
+    const icons=[];
+    const controls='button[aria-label="검색"],button[aria-label="Search"],button[aria-label="Search chats"],button[aria-label="사이드바 숨기기"],button[aria-label="사이드바 닫기"],button[aria-label="Hide sidebar"],button[aria-label="Close sidebar"],button[aria-label="Toggle sidebar"]';
+    for(const b of sidebar.querySelectorAll(controls)){
+      if(!shown(b)||b===target||target.contains(b))continue;
+      const r=b.getBoundingClientRect();
+      if(r.left<sr.right-2||Math.abs((r.top+r.bottom-sr.top-sr.bottom)/2)>20*hs)continue;
+      const icon=[...b.querySelectorAll('svg')].find(n=>{
+        const z=n.getBoundingClientRect();return shown(n)&&z.width>=8*hs&&z.height>=8*hs&&z.width<=40*hs&&z.height<=40*hs;
+      });
+      if(icon)icons.push(icon.getBoundingClientRect());
+    }
+    const clip=sidebar.getBoundingClientRect(),limits={left:clip.left,right:clip.right,top:clip.top,bottom:clip.bottom};
+    for(let p=target.parentElement;p&&sidebar.contains(p);p=p.parentElement){
+      const cs=getComputedStyle(p);if(cs.display==='contents')continue;
+      const b=clientBounds(p);
+      if(/hidden|clip|auto|scroll/.test(cs.overflowX)){limits.left=Math.max(limits.left,b.left);limits.right=Math.min(limits.right,b.right);}
+      if(/hidden|clip|auto|scroll/.test(cs.overflowY)){limits.top=Math.max(limits.top,b.top);limits.bottom=Math.min(limits.bottom,b.bottom);}
+    }
+    const preferred=wr.width/hs<=184?26:32;
+    const plan=headerBrandPlan(sr,wr,icons,limits,hs,preferred);
+    if(!plan){clearHeaderBrand();return;}
+    if(headerBrandState?.target!==target){
+      clearHeaderBrand();
+      headerBrandState={target,prior:HEADER_BRAND_PROPS.map(n=>[n,target.style.getPropertyValue(n),target.style.getPropertyPriority(n)])};
+    }
+    const values=[(plan.x-sr.left)/sx-target.clientLeft,(plan.y-sr.top)/sy-target.clientTop,plan.size/sx,plan.size/sy];
+    for(let i=0;i<values.length;i++){
+      const name=HEADER_BRAND_PROPS[i],value=values[i].toFixed(3)+'px';
+      if(target.style.getPropertyValue(name)!==value)target.style.setProperty(name,value);
+    }
+    if(target.getAttribute(HEADER_BRAND_ATTR)!=='true')target.setAttribute(HEADER_BRAND_ATTR,'true');
+    sourceAccessibility(target,true);
+    if(host.getAttribute('data-jaroo-brand-in-header')!=='true')host.setAttribute('data-jaroo-brand-in-header','true');
+    const gap=plan.gap.toFixed(3)+'px';
+    if(host.style.getPropertyValue('--jaroo-header-title-gap')!==gap)host.style.setProperty('--jaroo-header-title-gap',gap);
+  }
   function restoreSource() {
+    clearHeaderBrand();
     if (hiddenSource) {
       hiddenSource.removeAttribute(SOURCE_ATTR);
       for (const name of ['tabindex', 'aria-hidden']) {
@@ -1059,8 +1165,7 @@
     }
     nativeControl = actionable;
     if (target.getAttribute(SOURCE_ATTR) !== 'v3') target.setAttribute(SOURCE_ATTR, 'v3');
-    if (actionable && target.getAttribute('tabindex') !== '-1') target.setAttribute('tabindex', '-1');
-    if (target.getAttribute('aria-hidden') !== 'true') target.setAttribute('aria-hidden', 'true');
+    sourceAccessibility(target,headerBrandState?.target===target);
     brandEl.setAttribute('aria-disabled', actionable ? 'false' : 'true');
     brandEl.tabIndex = actionable ? 0 : -1;
     const popup = actionable?.getAttribute('aria-haspopup');
@@ -1412,6 +1517,7 @@
     const mounted=mountDashboardInSidebar(logo,sidebar,x,available);
     if(!mounted){hideWidget('flow-anchor-unavailable',{...measurements,appShell:sidebar.matches(APP_SHELL_SIDEBAR)});return;}
     lifeMountState='in-native-flow';
+    syncHeaderBrand(logo,sidebar);
     watchBounds(sidebar,bounds.header);
     bindSidebarObserver(sidebar);
     const menuItem=findMenuAnchor(sidebar,r.bottom);
@@ -1557,14 +1663,15 @@
     if (PAGE[RUNTIME_KEY]?.dispose === dispose) delete PAGE[RUNTIME_KEY];
   }
   PAGE[RUNTIME_KEY] = {
-    version: '3.11.57', dispose,
+    version: '3.11.58', dispose,
     diagnostics: () => ({
-      version: '3.11.57', ...placementReport,
+      version: '3.11.58', ...placementReport,
       hostConnected: host.isConnected,
       display: getComputedStyle(host).display,
       clockPresent: Boolean(shadow.querySelector('.clock')),
       legacyHexJPresent: Boolean(shadow.querySelector('.brand-mark')),
       monochromeBrandPresent: Boolean(shadow.querySelector('.jaroo-brand-emblem')),
+      brandHeaderAligned: host.getAttribute('data-jaroo-brand-in-header')==='true',
       segmentClock: shadow.querySelectorAll('.digital-time .digit').length === 6,
       fontLoaded: Boolean(document.fonts?.check?.('12px Pretendard')),
       counterPresent: Boolean(shadow.querySelector('.jaroo-center')),
