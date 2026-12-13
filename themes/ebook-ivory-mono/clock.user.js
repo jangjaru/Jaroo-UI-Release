@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo's Company · Sidebar Live Clock
 // @namespace    jaroo.local.chatgpt
-// @version      3.11.56
+// @version      3.11.57
 // @description  E-book first-paint dashboard, local Life Clock profile and LCD clock; no legacy theme or remote font.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -193,6 +193,9 @@
       .fallback-brand[aria-disabled="true"]{cursor:default}
       .fallback-brand:focus-visible,.ebook-time-toggle:focus-visible{outline:1px solid #879398;outline-offset:1px}
       .brand-word{display:flex;flex:1 1 auto;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%;gap:6px}
+      /* Monochrome Jaroo identity, inline SVG in the existing brand button. */
+      .jaroo-brand-emblem{display:block;width:32px;height:32px;flex:0 0 auto;max-width:100%;pointer-events:none}
+      @container jaroo-dashboard (max-width:184px){.jaroo-brand-emblem{width:26px;height:26px}}
       .brand-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .38em;font:700 24px/1.02 var(--font);font-synthesis:weight;letter-spacing:-.045em;text-align:left;min-width:0;max-width:100%}
       .brand-title span{max-width:100%;overflow-wrap:anywhere}
       /* Approved A: pink felt-tip highlight, behind the lower half of Jaroo's only.
@@ -346,7 +349,7 @@
       :host .jaroo-focus-list:not([data-ebook-status-ready="true"]){display:none!important}
     </style>
     <button class="fallback-brand" type="button" aria-label="Jaroo's Company, A World of My Own">
-      <span class="brand-word"><span class="brand-title"><span class="brand-jaroo">Jaroo's</span> <span class="brand-company">Company</span></span><span class="brand-subtitle">A WORLD OF MY OWN</span></span>
+      <span class="brand-word"><svg class="jaroo-brand-emblem" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#000000"/><path fill="#FFFFFF" d="M7 10h11v4H7zM22 10h4v7c0 4.5-3 7-7.5 7H7v-4h11.5c2.2 0 3.5-1 3.5-3z"/></svg><span class="brand-title"><span class="brand-jaroo">Jaroo's</span> <span class="brand-company">Company</span></span><span class="brand-subtitle">A WORLD OF MY OWN</span></span>
       <span class="brand-arrow" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 5 5 5-5"/></svg></span>
     </button>
     <button class="ebook-time-toggle" type="button" aria-expanded="true" aria-label="시간 정보 접기" title="시간 정보 접기"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg></button>
@@ -1554,13 +1557,14 @@
     if (PAGE[RUNTIME_KEY]?.dispose === dispose) delete PAGE[RUNTIME_KEY];
   }
   PAGE[RUNTIME_KEY] = {
-    version: '3.11.56', dispose,
+    version: '3.11.57', dispose,
     diagnostics: () => ({
-      version: '3.11.56', ...placementReport,
+      version: '3.11.57', ...placementReport,
       hostConnected: host.isConnected,
       display: getComputedStyle(host).display,
       clockPresent: Boolean(shadow.querySelector('.clock')),
       legacyHexJPresent: Boolean(shadow.querySelector('.brand-mark')),
+      monochromeBrandPresent: Boolean(shadow.querySelector('.jaroo-brand-emblem')),
       segmentClock: shadow.querySelectorAll('.digital-time .digit').length === 6,
       fontLoaded: Boolean(document.fonts?.check?.('12px Pretendard')),
       counterPresent: Boolean(shadow.querySelector('.jaroo-center')),

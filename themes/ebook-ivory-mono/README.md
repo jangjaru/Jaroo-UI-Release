@@ -1,3 +1,9 @@
+# Clock v3.11.57 — Jaroo 흑백 브랜드 심볼 (2026-12-14)
+
+- 대표님 제공 사이트 로고 캡처 기준으로 보라색 타일을 검은색(#000000) 라운드 사각형으로, 내부의 J형 기하학 심볼을 흰색(#FFFFFF)으로 재구성. 사이트 원본 벡터 파일은 미확보로 캡처 기반 재현.
+- 기존 Shadow DOM 브랜드 버튼의 제목 위에 32px 인라인 SVG 배치(좁은 폭에서는 26px). 기존 Jaroo's Company 제목, 형광펜, 서브카피, 메뉴 클릭/접근성, LIFE CLOCK/Status 로직 유지. 외부 요청·새 타이머·옵저버 없음.
+- JS 구문 및 변경 원문 역비교 통과. 실제 로그인 UI 표시·전체 사이드바 높이는 적용 후 확인. 이전 커밋 5da68ed2ca726d10861cb7514c03ab91b1c05c73 보존.
+
 # Clock v3.11.56 — 신규 ChatGPT 사이드바 호환성 보완 (2026-12-11)
 
 - 사용자 진단: v3.11.55 host 생성, state=hidden, reason=flow-anchor-unavailable. 신규 aside.app-shell-left-panel 및 button[data-initial-home-action="new-chat"] 확인. 모드 버튼은 인식 중. 신규 메뉴 삽입 경로 실패에 대한 보완.
