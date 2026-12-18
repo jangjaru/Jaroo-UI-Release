@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.5.11
+// @version      0.6.0
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.5.11 · 2026-11-25
+ * Jaroo Calendar E-Book v0.6.0 · 2026-12-19
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -33,7 +33,7 @@
  * Header placement uses verified native date text and available control-free space.
  * No native header layout edits, calendar event edits or stored color changes.
  * Native rendered DOM is the only schedule source; no API or network requests.
- * Title/date/classification behavior remains v1.2. Settings/pins are document-local.
+ * Title/date/classification behavior remains v1.2. Display preferences are local; event data, query, focus and pins are document-local.
  * Controlled tests do not establish compatibility with every live Calendar layout.
  */
 (function boot() {
@@ -45,6 +45,30 @@
     wait.observe(document,{childList:true});return;
   }
 
+  const RUNTIME = '__jarooCalendarCompanionV1';
+  window[RUNTIME]?.dispose?.();
+  const originalThemeAttribute=document.documentElement.getAttribute('data-jaroo-calendar-theme');
+  document.documentElement.setAttribute('data-jaroo-calendar-theme','ebook');
+  // Short first-paint bridge; the installed Stylus CSS owns the final style.
+  function installFirstPaint(css, readyToken, id) {
+    let style=null,timer=0,stopped=false;
+    function stop(){
+      if(stopped)return;stopped=true;
+      if(timer)clearTimeout(timer);timer=0;style?.remove();style=null;
+    }
+    function check(){
+      if(stopped)return true;
+      if(getComputedStyle(document.documentElement).getPropertyValue(readyToken).trim()){stop();return true;}
+      return false;
+    }
+    timer=setTimeout(stop,1600);
+    if(!check()){
+      style=document.createElement('style');style.id=id;style.textContent=css;
+      (document.head||document.documentElement).appendChild(style);
+    }
+    return {check,dispose:stop};
+  }
+  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html[data-jaroo-calendar-theme=\"ebook\"]){color-scheme:light!important;--jaroo-cal-boot-font:\"Jaroo Cal Plex Latin\",\"Pretendard Variable\",\"Pretendard\",\"Noto Sans KR\",sans-serif;background-color:#EFF1F2!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body){background-color:#EFF1F2!important;color:#292D30!important;font-family:var(--jaroo-cal-boot-font)!important;--gm3-sys-color-background:#EFF1F2!important;--gm3-sys-color-surface:#F5F6F6!important;--gm3-sys-color-surface-container-low:#EFF1F2!important;--gm3-sys-color-surface-container:#E7EAEB!important;--gm3-sys-color-surface-container-high:#E4E8EA!important;--gm3-sys-color-on-surface:#292D30!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] :is(main,[role=\"main\"])){background-color:#EFF1F2!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] :is([role=\"banner\"],[role=\"complementary\"])){background-color:#E7EAEB!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body[data-viewfamily=\"EVENT\"][data-viewkey=\"MONTH\"] div.SGWAac){background-color:#EFF1F2!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body[data-viewfamily=\"EVENT\"][data-viewkey=\"MONTH\"] :is(main,[role=\"main\"]) [role=\"grid\"]:has([data-datekey]):not(:is([role=\"dialog\"] *,[role=\"menu\"] *,[role=\"listbox\"] *,[role=\"complementary\"] *,[role=\"grid\"] [role=\"grid\"]))){background-color:#EFF1F2!important;background-image:linear-gradient(to right,rgba(85,97,105,.055) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.055) 1px,transparent 1px)!important;background-size:22px 22px!important}\n}",'--jaroo-cal-style-version','jaroo-calendar-first-paint');
   // BEGIN_JAROO_MODEL
   // MODEL_BEGIN -- date-only values never acquire an invented time/duration.
   const Model = (() => {
@@ -232,23 +256,101 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const RUNTIME = '__jarooCalendarCompanionV1';
-  window[RUNTIME]?.dispose?.();
-  const VERSION = '0.5.11';
+  const VERSION = '0.6.0';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
   const MARKERS = ['data-jaroo-cal-event','data-jaroo-cal-event-ready','data-jaroo-cal-color','data-jaroo-cal-title','data-jaroo-cal-date-label','data-jaroo-cal-today','data-jaroo-cal-selected','data-jaroo-cal-grid','data-jaroo-cal-month-grid','data-jaroo-cal-month-title','data-jaroo-cal-today-label','data-jaroo-cal-month-frame','data-jaroo-cal-month-vertical','data-jaroo-cal-month-column-layer','data-jaroo-cal-month-horizontal','data-jaroo-cal-month-row-rule','data-jaroo-cal-week-gutter','data-jaroo-cal-week-number','data-jaroo-cal-month-today-cell','data-jaroo-cal-month-today-layer','data-jaroo-cal-today-ring','data-jaroo-cal-today-ring-part','data-jaroo-cal-month-weekend','data-jaroo-cal-date-tone','data-jaroo-cal-day-header','data-jaroo-cal-more-label','data-jaroo-cal-event-time','data-jaroo-cal-time-display','data-jaroo-cal-brand','data-jaroo-cal-section','data-jaroo-cal-mini','data-jaroo-cal-mini-title','data-jaroo-cal-mini-day','data-jaroo-cal-mini-number','data-jaroo-cal-calendar-label','data-jaroo-cal-create-label','data-jaroo-cal-create-paint','data-jaroo-cal-create-shell','data-jaroo-cal-people-search-shell','data-jaroo-cal-people-search-paint','data-jaroo-cal-people-search-width','data-jaroo-cal-people-search-offset','data-jaroo-cal-people-search-group','data-jaroo-cal-people-search-caption','data-jaroo-cal-people-search-input','data-jaroo-cal-people-search-control','data-jaroo-cal-people-search-field','data-jaroo-cal-people-search-icon','data-jaroo-cal-event-decor','data-jaroo-cal-event-layer','data-jaroo-cal-event-row','data-jaroo-cal-time-wrap','data-jaroo-cal-event-clean','data-jaroo-cal-completion-paint','data-jaroo-cal-native-completed','data-jaroo-cal-date-control','data-jaroo-cal-month-selection-layer','data-jaroo-cal-mini-week-rail','data-jaroo-cal-mini-week-clear','data-jaroo-cal-mini-week-label','data-jaroo-cal-mini-week-paper','data-jaroo-cal-mini-week-x','data-jaroo-cal-mini-week-y','data-jaroo-cal-mini-week-w','data-jaroo-cal-mini-week-h','data-jaroo-cal-mini-week-segment','data-jaroo-cal-control','data-jaroo-cal-header-switch','data-jaroo-cal-switch-part','data-jaroo-cal-sidebar-panel','data-jaroo-cal-surface','data-jaroo-cal-deadline','data-jaroo-cal-priority','data-jaroo-cal-semantic','data-jaroo-cal-category','data-jaroo-cal-status'];
   const eventStyles = new Map(), marked = new Set(), ownedMarkers=new WeakMap(), dateCache = new WeakMap(), textRenderCache = new WeakMap();
-  let markerPlan = null, layoutSnapshot=null, layoutDirty=true;
+  let markerPlan = null, layoutSnapshot=null, layoutDirty=true, layoutProbeNeeded=false;
   let moreRequestUntil=0, moreOpenLastScan=false;
-  const perfStats={scans:0,layoutScans:0,layoutReuses:0,morePasses:0,moreSkipped:0,lastMs:0,maxMs:0,lastQueueMs:0,coalesced:0};
+  const perfStats={totalScanMs:0,scans:0,layoutScans:0,layoutReuses:0,morePasses:0,moreSkipped:0,lastMs:0,maxMs:0,lastQueueMs:0,coalesced:0,scrollDeferred:0,geometryReuses:0,geometryFallbacks:0};
   let moreProbe = { textCandidates:0, gridAnchoredCandidates:0, verifiedOverlays:0, rowCandidates:0 };
   let roots = [], grids = [], records = [], coverage = new Set(), stats = {}, selectedDay = null;
   let enabled = true, semanticEnabled = true, disposed = false, pending = 0, recoveryTimer = 0, scanNumber = 0, dirty = true;
   let route = location.pathname+location.search, scope = accountScope(), currentDay = Model.today(CONFIG.timeZone), lastError = '';
   let host = null, shadow = null, panelOpen = false, panelFilter = 'today', uiSignature = '';
   const pins = new Set(); // Current document only. No event titles or account data persist.
+  // v0.6: only fixed, non-content display preferences may persist. Never save
+  // records, calendar/account identifiers, project names or search text.
+  const PREF_KEY='jaroo.calendar.ebook.display.v1';
+  const PREF_DEFAULT=Object.freeze({font:'auto',grid:55,contrast:'normal',today:true,week:true,past:false,edges:true,urgent:true,density:true});
+  const PREF_ENUM={font:['small','auto','large','xlarge'],contrast:['soft','normal','strong']};
+  function normalizePreferences(value){
+    const v=value&&typeof value==='object'?value:{},out={...PREF_DEFAULT};
+    for(const k of Object.keys(PREF_ENUM))if(PREF_ENUM[k].includes(v[k]))out[k]=v[k];
+    if(typeof v.grid==='number'&&Number.isFinite(v.grid))out.grid=Math.max(0,Math.min(100,Math.round(v.grid/5)*5));
+    for(const k of ['today','week','past','edges','urgent','density'])if(typeof v[k]==='boolean')out[k]=v[k];
+    return out;
+  }
+  function loadPreferences(){try{return normalizePreferences(JSON.parse(localStorage.getItem(PREF_KEY)));}catch(_){return {...PREF_DEFAULT};}}
+  let displayPrefs=loadPreferences(), projectFocus='',findQuery='',searchFrame=0,searchComposing=false;
+  let currentCounts=new Map(),panelRevision=0,projectOptionsSignature='',projectOptionsRevision='',listLimit=80,recordsSignatureRevision=-1,recordsSignature='';
+  const prefRoot=document.documentElement, prefOriginal=new Map();
+  function prefAttribute(key,value){
+    const name='data-jaroo-cal-pref-'+key;
+    if(!prefOriginal.has(name))prefOriginal.set(name,prefRoot.getAttribute(name));
+    if(prefRoot.getAttribute(name)!==String(value))prefRoot.setAttribute(name,String(value));
+  }
+  function applyPreferences(){
+    for(const [k,v] of Object.entries(displayPrefs))prefAttribute(k,v);
+    prefAttribute('focus',Boolean(projectFocus));
+  }
+  function persistPreferences(){try{localStorage.setItem(PREF_KEY,JSON.stringify(displayPrefs));return true;}catch(_){return false;}}
+  function updatePreferences(patch){
+    const prev=displayPrefs;displayPrefs=normalizePreferences({...displayPrefs,...patch});
+    applyPreferences();const stored=persistPreferences();
+    // A font-size change can alter native row geometry; only this setting
+    // requires an immediate full pass. Other controls are paint-only.
+    if(prev.font!==displayPrefs.font)scheduleScan({immediate:true});
+    else if(prev.contrast!==displayPrefs.contrast){uiSignature='';scheduleScan({immediate:true,layout:false});}
+    if(!stored)announce('이 브라우저에서 설정 저장이 차단되어 현재 탭에만 적용했어.');
+    syncPreferenceUI();
+  }
+  applyPreferences();
+  const NON_PROJECT=new Set(['회의','협의','제작','관리','작업','기획','검토','실행','연락','출장','외근','개인','휴가',
+    '완료','취소','취소·종결','중단','중요','최우선','마감','목표','준비','업무','일정','운영','공유','보고']);
+  const projectCache=new WeakMap();
+  function projectTags(title){
+    const raw=String(title||'').trimStart().replace(/^(?:[•●]\s*)?(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:오전|오후)\s*\d{1,2}(?:시(?:\s*\d{1,2}분)?|:\d{2})|종일)\s*/u,'');
+    const prefix=raw.match(/^(?:\[[^\]\r\n]{1,48}\]\s*)+/u)?.[0]||'';
+    return [...new Set([...prefix.matchAll(/\[([^\]\r\n]{1,48})\]/gu)].map(m=>m[1].trim().normalize('NFC'))
+      .filter(t=>t&&!NON_PROJECT.has(t)&&!Model.tags('['+t+']').deadline))];
+  }
+  function matchesProject(record,focus=projectFocus){return !focus||(record.projects||projectTags(record.title)).includes(focus);}
+  function endedBefore(record,day){return Boolean(record.date&&(record.isRange?record.endDate:record.date)<day);}
+  function isOpenDeadline(record,day){
+    return Boolean(record.titleConfidence&&record.deadline&&record.date&&!record.isRange&&record.date>=day&&
+      !record.semantic?.status&&!record.nativeDone);
+  }
+  function collectDayCounts(items,days,focus=''){
+    // Lower bound only: count one visible occurrence per verified date;
+    // never count unknown dates or infer hidden More-popup items.
+    const counts=new Map([...days].map(date=>[date,0]));
+    const dates=[...counts.keys()].sort();
+    for(const r of items){
+      if(!r.date||!matchesProject(r,focus))continue;
+      if(!r.isRange){if(counts.has(r.date))counts.set(r.date,counts.get(r.date)+1);continue;}
+      if(!r.endDate||r.endDate<r.date)continue;
+      for(const date of dates)if(date>=r.date&&date<=r.endDate)counts.set(date,counts.get(date)+1);
+    }
+    return counts;
+  }
+  function weekStart(day){const utc=new Date(day+'T00:00:00Z');return Model.addDays(day,-((utc.getUTCDay()+6)%7));}
+  function searchMatches(record,query){
+    if(!query)return true;
+    const value=[record.title,record.date,record.endDate,record.semantic?.label,record.semantic?.statusLabel].filter(Boolean).join(' ').normalize('NFC').toLocaleLowerCase('ko');
+    return query.split(/\s+/u).every(token=>value.includes(token));
+  }
+  function syncPreferenceUI(){
+    if(!shadow)return;
+    for(const [k,v] of Object.entries(displayPrefs)){
+      const el=shadow.getElementById('jaroo-cal-pref-'+k);if(!el)continue;
+      if(el.type==='checkbox')el.checked=v;
+      else if(el.value!==String(v))el.value=String(v);
+    }
+    shadow.getElementById('jaroo-cal-grid-value').textContent=displayPrefs.grid+'%';
+  }
   const text = value => String(value || '').replace(/\s+/g, ' ').trim();
   function accountScope() { return location.pathname.match(/\/u\/(\d+)(?:\/|$)/)?.[1] || 'unknown'; }
   function mark(node, name, value = 'true') {
@@ -324,7 +426,8 @@
       saved={props:BRUSH_PROPS.map(name=>[name,node.style.getPropertyValue(name),node.style.getPropertyPriority(name)])};
       eventStyles.set(node,saved);
     }
-    const strength=semantic?.48:.20,hover=semantic?.62:.28;
+    const factor=displayPrefs.contrast==='soft'?.72:displayPrefs.contrast==='strong'?1.34:1;
+    const strength=Math.min(.9,(semantic?.48:.20)*factor),hover=Math.min(.95,(semantic?.62:.28)*factor);
     const values=[color,status?'none':brushImage(color,strength),status?'none':brushImage(color,hover)];
     for(let i=0;i<BRUSH_PROPS.length;i++){
       if(node.style.getPropertyValue(BRUSH_PROPS[i])!==values[i])node.style.setProperty(BRUSH_PROPS[i],values[i]);
@@ -632,8 +735,14 @@
   function paintRecord(record,presentation=eventPresentation(record)) {
     const node=record.node;
     let nativeDone=false;
-    if(presentation.active&&!presentation.status)try{nativeDone=nativeCompletionPaint(record);}catch(_){/* Native state detection is optional. */}
-    const done=presentation.status==='completed'||nativeDone;
+    if(!record.semantic?.status)try{nativeDone=nativeCompletionPaint(record);}catch(_){/* Native state detection is optional. */}
+    const done=presentation.active&&(presentation.status==='completed'||nativeDone);
+    record.nativeDone=nativeDone;
+    const priorProject=projectCache.get(node);
+    record.projects=record.titleConfidence?(priorProject?.title===record.title?priorProject.tags:projectTags(record.title)):[];
+    projectCache.set(node,{title:record.title,tags:record.projects});
+    if(record.date&&endedBefore(record,currentDay))mark(node,'data-jaroo-cal-past');
+    if(projectFocus&&!matchesProject(record))mark(node,'data-jaroo-cal-focus-muted');
     mark(node,'data-jaroo-cal-event');
     if(done){
       mark(node,'data-jaroo-cal-completion-paint');
@@ -1675,7 +1784,7 @@
       const gr=monthRect(grid);if(!gr||gr.width<140)continue;
       const infos=dates.filter(info=>info.cell.closest('[role="grid"]')===grid);
       if(new Set(infos.map(info=>info.date)).size<28)continue;
-      const cells=new Map(),entries=[];
+      const cells=new Map(),entries=[],ws=weekStart(currentDay),we=Model.addDays(ws,6);
       for(const info of infos){
         const cell=info.cell.closest('[role="gridcell"]');
         const cr=monthRect(cell);
@@ -1683,6 +1792,8 @@
         if(cells.has(cell))continue;
         cells.set(cell,info.date);entries.push({cell,date:info.date,r:cr});
         mark(cell,'data-jaroo-cal-month-frame');
+        // Fully verified date cells, not the mini calendar or a date number.
+        if(cr.height>=45&&info.date>=ws&&info.date<=we)mark(cell,'data-jaroo-cal-current-week');
         const labels=[...cell.querySelectorAll('button,[role="button"],span,div')].filter(node=>{
           if(node.childElementCount||!dateCaptionMatches(node.textContent,info.date)||!textIsRendered(node))return false;
           const nr=monthRect(node);
@@ -1937,6 +2048,24 @@
       // The date number and the colored full-day background can be siblings.
       // Match a one-column/one-week layer, not an event or a whole row.
       const selectedDates=new Set(infos.filter(info=>info.selected).map(info=>info.date));
+      const ws=weekStart(currentDay),we=Model.addDays(ws,6);
+      const weekEntries=entries.filter(item=>item.date>=ws&&item.date<=we);
+      for(const item of weekEntries)mark(item.label,'data-jaroo-cal-week-label');
+      // Check all candidate layers in the existing bounded scan once. Restrict
+      // to verified day-width/day-height paint layers (not full column/event).
+      const weekRows=rows.filter(row=>row.items.some(item=>weekEntries.includes(item)));
+      for(const row of weekRows){
+        const ri=rows.indexOf(row),step=ri+1<rows.length?rows[ri+1].cy-row.cy:ri>0?row.cy-rows[ri-1].cy:0;
+        if(step<45)continue;
+        const targets=row.items.filter(item=>weekEntries.includes(item));
+        for(const n of scan){
+          const r=rects.get(n);
+          if(!r||r.width<row.pitch*.82||r.width>row.pitch*1.16||r.height<step*.72||r.height>step*1.13||Math.abs(r.top-row.cy)>36)continue;
+          const target=targets.find(t=>Math.abs((r.left+r.right)/2-t.cx)<=Math.max(12,row.pitch*.13));
+          if(!target||n.matches(interactive)||n.closest(MONTH_NO_PAINT)||entries.some(e=>e!==target&&n.contains(e.label)))continue;
+          if(n.contains(target.label)||!text(n.textContent)&&!n.querySelector(EVENT))mark(n,'data-jaroo-cal-current-week');
+        }
+      }
       const layerTargets=entries.filter(item=>item===today||selectedDates.has(item.date));
       for(const target of layerTargets){
       const row=rows.find(r=>r.items.includes(target));if(!row)continue;
@@ -1971,12 +2100,42 @@
     return a.length===b.length&&a.every((x,i)=>x.cell===b[i].cell&&x.date===b[i].date&&
       x.selected===b[i].selected&&sameNodes(x.labels,b[i].labels));
   }
+  // Event paint mutations can change a color/class without moving the date
+  // grid. Confirm actual month geometry before reusing structural markers.
+  // Translation of the whole grid during scrolling is not a size change.
+  function layoutGeometry(dates){
+    if(!isMonthCalendarView()||!grids.length||dates.length>192)return null;
+    const boxes=new Map(),seen=new Set(),out=[];
+    const push=(r,left,top)=>out.push(r.left-left,r.top-top,r.width,r.height);
+    for(const grid of grids){
+      if(!grid.isConnected)return null;
+      const r=grid.getBoundingClientRect();boxes.set(grid,r);out.push(r.width,r.height);
+    }
+    for(const info of dates){
+      const cell=info.cell,grid=cell.closest('[role="grid"]'),g=boxes.get(grid);
+      if(!g||!cell.isConnected)return null;
+      for(const n of [cell,...info.labels]){
+        if(seen.has(n))continue;
+        if(!n.isConnected||seen.size>=192)return null;
+        seen.add(n);push(n.getBoundingClientRect(),g.left,g.top);
+      }
+    }
+    return out.every(Number.isFinite)?out:null;
+  }
+  function geometryMatches(a,b){
+    return Boolean(a&&b&&a.length===b.length&&a.every((x,i)=>Math.abs(x-b[i])<=.5));
+  }
   function reusableLayout(dates){
-    return !layoutDirty&&layoutSnapshot&&sameNodes(layoutSnapshot.grids,grids)&&
+    const stable=!layoutDirty&&layoutSnapshot&&sameNodes(layoutSnapshot.grids,grids)&&
       sameDates(layoutSnapshot.dates,dates)&&layoutSnapshot.marks.every(([node])=>node.isConnected);
+    if(!stable)return false;
+    if(!layoutProbeNeeded)return true;
+    const same=geometryMatches(layoutSnapshot.geometry,layoutGeometry(dates));
+    if(same)perfStats.geometryReuses++;else perfStats.geometryFallbacks++;
+    return same;
   }
   function rememberLayout(dates){
-    return {grids:[...grids],dates,marks:[...markerPlan].map(([node,attrs])=>
+    return {grids:[...grids],dates,geometry:layoutGeometry(dates),marks:[...markerPlan].map(([node,attrs])=>
       [node,[...attrs].map(name=>[name,node.getAttribute(name)])])};
   }
   function replayLayout(snapshot){
@@ -2023,6 +2182,18 @@
         layoutSnapshot=layoutOK?rememberLayout(dates):null;layoutDirty=!layoutOK;
       }
       for(const record of collected)paintRecord(record,presentations.get(record));
+      records=Model.deduplicate(collected);
+      currentCounts=collectDayCounts(records,coverage,projectFocus);
+      if(isMonthCalendarView()&&dates.length<=192){
+        const dateLabels=new Map();
+        for(const info of dates)for(const label of info.labels){
+          if(label.isConnected&&label.hasAttribute('data-jaroo-cal-date-label')&&!label.childElementCount&&!dateLabels.has(info.date))dateLabels.set(info.date,label);
+        }
+        for(const [date,label] of dateLabels){
+          const count=currentCounts.get(date)||0;
+          if(count>0)mark(label,'data-jaroo-cal-density',String(count<=2?1:count<=4?2:count<=6?3:4));
+        }
+      }
       if(popupWorkNeeded()){
         perfStats.morePasses++;
         morePopupPainted=paintMorePopup();
@@ -2034,7 +2205,7 @@
       moreOpenLastScan=morePopupPainted>0;
       reconcileMarkers();
     }finally{markerPlan=null;}
-    records=Model.deduplicate(collected);
+    panelRevision++;
     let datedRecords=0,nativeLabelDatedRecords=0,rangeRecords=0,unknownTitles=0,semanticItems=0,inferredCategoryItems=0,explicitStatusItems=0,coloredElements=0;
     for(const record of collected){const p=presentations.get(record);if(p.active&&p.color&&record.titleNodes.length)coloredElements++;}
     for(const record of records){
@@ -2087,6 +2258,23 @@
     .filters button{flex:1;min-width:0;padding:7px 4px;border:0;border-radius:6px;
       background:transparent;color:#535B60;white-space:nowrap}
     .filters button[aria-pressed=true]{background:#D4DADC;color:#292D30;box-shadow:inset 0 0 0 1px #89979E;font-weight:600}
+    .control-stack{display:grid;gap:7px;padding:0 16px 10px}
+    .control-stack label,.pref-field{display:grid;gap:4px;font-size:12px;font-weight:600;color:#41494D}
+    .control-stack input,.control-stack select,.pref-field select{width:100%;min-height:32px;padding:5px 8px;border:1px solid #B9C1C5;border-radius:4px;background:#EFF1F2;color:#292D30;font:inherit}
+    .find-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
+    .pref-field input[type=range]{width:100%;accent-color:#303438}
+    .pref-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+    .summary-item{font-size:12px;display:flex;justify-content:space-between;gap:6px;padding:5px 7px;background:#E7EAEB;border-radius:4px}
+    .summary-item b{font-variant-numeric:tabular-nums}
+    .event-title-ink mark{background:#F2D778;color:#292D30}
+    .density-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+    .density-day{display:flex;flex-direction:column;text-align:center;padding:3px 0;font-size:11px;border:1px solid #C5CDD0}
+    .density-day[data-level="0"]{background:#F5F6F6}
+    .density-day[data-level="1"]{background:#DBE1E4}
+    .density-day[data-level="2"]{background:#B8CCD1}
+    .density-day[data-level="3"]{background:#8CAEB8}
+    .density-day[data-level="4"]{background:#517E89;color:white}
     .scope{font-size:13px;color:#5C676D;margin:0 16px 13px;overflow-wrap:anywhere}
     .status{font-size:13px;color:#535B60;padding:9px 11px;margin:0 16px 12px;
       background:#E4E8EA;border-radius:7px;overflow-wrap:anywhere}
@@ -2184,11 +2372,20 @@
     const date = uiElement('div', 'date'); date.id = 'jaroo-cal-ui-date'; title.append(brand, date);
     const close = uiButton('close', '×', 'close'); close.setAttribute('aria-label', '일정 요약 닫기'); head.append(title, close);
     const filters = uiElement('div', 'filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', '일정 표시 범위');
-    for (const [value, label] of [['today','오늘'],['next','다음 7일'],['all','화면 전체']]) {
+    for (const [value, label] of [['today','오늘'],['next','다음 7일'],['all','화면 전체'],['due','마감']]) {
       const button = uiButton('', label); button.dataset.filter = value;
       button.setAttribute('aria-pressed', String(panelFilter === value)); button.setAttribute('aria-controls', 'jaroo-cal-list'); filters.append(button);
     }
-    const scopeNote = uiElement('div', 'scope', '현재 화면에서 불러온 일정 기준 · 한국 시간');
+    const scopeNote = uiElement('div', 'scope', '현재 화면에서 확인한 일정만 · 한국 시간');
+    const controls=uiElement('div','control-stack'),quick=uiElement('div','actions');
+    quick.append(uiButton('action','표시 설정','open-settings'),uiButton('action','업무 통계','open-summary'));controls.append(quick);
+    const searchLine=uiElement('div','find-line'),searchLabel=uiElement('label','','일정 검색'),search=uiElement('input');
+    search.type='search';search.id='jaroo-cal-search';search.placeholder='제목, 날짜, 분류, 태그';search.maxLength=120;search.autocomplete='off';search.value=findQuery;
+    searchLabel.append(search);searchLine.append(searchLabel,uiButton('action','지우기','clear-search'));controls.append(searchLine);
+    const projectLabel=uiElement('label','','프로젝트 집중 · 제목 앞 [태그]'),project=uiElement('select');project.id='jaroo-cal-project';projectLabel.append(project);controls.append(projectLabel);
+    const summary=uiElement('details');summary.id='jaroo-cal-summary';summary.append(uiElement('summary','','업무 통계 · 날짜별 일정 수'));
+    const summaryBody=uiElement('div','settings-body');summaryBody.id='jaroo-cal-summary-body';summary.append(summaryBody);
+    summary.addEventListener('toggle',()=>{if(summary.open)renderSummary();});
     const status = uiElement('div', 'status'); status.id = 'jaroo-cal-ui-status'; status.setAttribute('role', 'status');
     const pinned = uiElement('section', 'section'); pinned.id = 'jaroo-cal-pinned';
     const separator = uiElement('hr', 'separator'); separator.id = 'jaroo-cal-pin-separator';
@@ -2200,45 +2397,135 @@
     const semanticCheck = uiElement('label','check'), semanticToggle = uiElement('input');
     semanticToggle.type = 'checkbox'; semanticToggle.id = 'jaroo-cal-semantic-enabled'; semanticToggle.checked = semanticEnabled;
     semanticCheck.append(semanticToggle, uiElement('span','','GPT 업무 색상 적용'));
+    const prefGrid=uiElement('div','pref-grid');
+    function selectPref(key,label,options){
+      const field=uiElement('label','pref-field',label),select=uiElement('select');select.id='jaroo-cal-pref-'+key;
+      for(const [value,name] of options){const option=uiElement('option','',name);option.value=value;select.append(option);}select.value=displayPrefs[key];field.append(select);return field;
+    }
+    function checkPref(key,label){
+      const field=uiElement('label','check'),input=uiElement('input');input.type='checkbox';input.id='jaroo-cal-pref-'+key;input.checked=displayPrefs[key];field.append(input,uiElement('span','',label));return field;
+    }
+    prefGrid.append(selectPref('font','일정 글자 크기',[['small','작게'],['auto','기본'],['large','크게'],['xlarge','매우 크게']]),
+      selectPref('contrast','일정 색상 대비',[['soft','부드럽게'],['normal','기본'],['strong','선명하게']]));
+    const gridField=uiElement('label','pref-field','모눈 배경 강도'),gridOutput=uiElement('span');gridOutput.id='jaroo-cal-grid-value';
+    const gridInput=uiElement('input');gridInput.id='jaroo-cal-pref-grid';gridInput.type='range';gridInput.min='0';gridInput.max='100';gridInput.step='5';gridInput.value=String(displayPrefs.grid);gridField.append(gridOutput,gridInput);
+    const displayControls=uiElement('div','settings-body');
+    displayControls.append(prefGrid,gridField,checkPref('edges','날짜 경계선 강화'),checkPref('today','오늘 영역 강조'),checkPref('week','이번 주 영역 강조'),checkPref('past','지난 일정 흐리게'),checkPref('urgent','중요·마감 일정 강조'),checkPref('density','날짜별 일정 밀도 표시'),uiButton('action','표시 기본값 복원','reset-display'));
     const legend = uiElement('div','legend'); legend.setAttribute('role','list'); legend.setAttribute('aria-label','업무별 색상');
     for (const category of Object.values(Model.CATEGORIES)) {
       const row = uiElement('div','legend-item'); row.setAttribute('role','listitem');
       const swatch = uiElement('span','swatch'); swatch.style.setProperty('--swatch',category.color); swatch.setAttribute('aria-hidden','true');
       row.append(swatch, uiElement('span','',category.label)); legend.append(row);
     }
-    const actions = uiElement('div', 'actions'); actions.append(uiButton('action','화면 다시 읽기','refresh'), uiButton('action','고정 모두 해제','clear-pins'), uiButton('action','진단 보기','diagnostics'));
+    const actions = uiElement('div', 'actions'); actions.append(uiButton('action','화면 다시 읽기','refresh'), uiButton('action','고정 모두 해제','clear-pins'), uiButton('action','진단 보기','diagnostics'),uiButton('action','8초 성능 진단','profile'));
     const diagnostics = uiElement('div', 'diagnostics'); diagnostics.id = 'jaroo-cal-diagnostics'; diagnostics.hidden = true;
     const area = uiElement('textarea'); area.id = 'jaroo-cal-diagnostic-text'; area.readOnly = true; area.spellcheck = false;
     area.setAttribute('aria-label', '개인정보를 제외한 진단 정보');
     diagnostics.append(area, uiButton('action','진단 복사','copy-diagnostics'));
-    settingsBody.append(check, semanticCheck, legend,
+    settingsBody.append(check, semanticCheck, displayControls, legend,
       uiElement('div','small','제목 단어로 색을 분류해. 제목 맨 앞의 [회의]·[제작]·[기획]·[실행]·[출장]·[개인] 표기가 우선이야. 애매한 일정은 기존 색 계열을 유지해.'),
       uiElement('div','small','[중요]·[최우선]·[마감]은 제목의 태그와 요약 패널에서 확인해. [완료]는 제목 어디에 있든 연한 회색 취소선으로 표시해. [취소]·[중단]은 기존 앞부분 태그 규칙을 유지해. 실제 할 일의 완료 상태를 바꾸지는 않아.'),
-      actions, uiElement('div','small','표시 설정과 고정은 이 탭에서만 유지돼. 새로고침하면 초기화돼. 고정은 최대 3개야. 마감의 D-day는 하루짜리 일정의 표시 날짜 기준이며 기간 일정에는 붙이지 않아.'), diagnostics);
-    settings.append(settingsBody); panel.append(head, filters, scopeNote, status, pinned, separator, list, settings);
+      actions, uiElement('div','small','글자·색·격자·강조 설정만 브라우저에 저장돼. 테마/업무색 토글, 검색·프로젝트·고정은 현재 탭에만 유지돼. 일정 데이터는 저장하지 않아. 마감 D-day는 확인된 단일 날짜 기준이야.'), diagnostics);
+    settings.append(settingsBody); panel.append(head, filters, controls, scopeNote, status, pinned, separator, list, summary, settings);
     const launch = uiButton('launch', '', 'toggle'); launch.id = 'jaroo-cal-launch'; launch.setAttribute('aria-controls', panel.id);
     launch.setAttribute('aria-expanded', String(panelOpen)); launch.append(uiElement('span','launch-dot'),uiElement('span','','오늘·다음'));
     const live = uiElement('div','sr'); live.id = 'jaroo-cal-announcement'; live.setAttribute('aria-live','polite'); live.setAttribute('aria-atomic','true');
     wrap.append(panel, launch, live); shadow.append(style, wrap); (document.body || document.documentElement).append(host);
     shadow.addEventListener('click', uiClick);
+    syncPreferenceUI();
+    shadow.addEventListener('compositionstart',e=>{if(e.target===search)searchComposing=true;});
+    shadow.addEventListener('compositionend',e=>{if(e.target===search){searchComposing=false;queueSearch(search.value);}});
+    shadow.addEventListener('input',e=>{
+      if(e.target===search&&!searchComposing&&!e.isComposing)queueSearch(search.value);
+      if(e.target===gridInput){displayPrefs=normalizePreferences({...displayPrefs,grid:Number(gridInput.value)});prefAttribute('grid',displayPrefs.grid);gridOutput.textContent=displayPrefs.grid+'%';}
+    });
     shadow.addEventListener('change', event => {
       if (disposed) return;
+      if(event.target===project){projectFocus=project.value;listLimit=80;prefAttribute('focus',Boolean(projectFocus));uiSignature='';scheduleScan({immediate:true,layout:false});renderUI();return;}
+      if(event.target.id.startsWith('jaroo-cal-pref-')){
+        const key=event.target.id.slice('jaroo-cal-pref-'.length);
+        if(Object.hasOwn(PREF_DEFAULT,key)){const value=event.target.type==='checkbox'?event.target.checked:key==='grid'?Number(event.target.value):event.target.value;updatePreferences({[key]:value});}
+        return;
+      }
       if (event.target.id === 'jaroo-cal-semantic-enabled') {
         semanticEnabled=event.target.checked;syncFastPaint(dirty);
         syncHeaderLegend(enabled && semanticEnabled && !document.hidden);
-        dirty = true; uiSignature = ''; scheduleScan(); renderUI();
+        dirty = true; uiSignature = ''; scheduleScan({immediate:true}); renderUI();
         announce(semanticEnabled ? 'GPT 업무 색상을 켰어.' : '일정의 기본 색으로 돌아갔어.');
         return;
       }
       if (event.target.id !== 'jaroo-cal-enabled') return;
       enabled=event.target.checked;syncFastPaint(dirty);
       if (enabled) document.documentElement.setAttribute('data-jaroo-calendar-theme', 'ebook');
-      else document.documentElement.removeAttribute('data-jaroo-calendar-theme');
+      else {document.documentElement.setAttribute('data-jaroo-calendar-theme','off');firstPaint.dispose();}
       syncHeaderLegend(enabled && semanticEnabled && !document.hidden);
-      dirty = true; uiSignature = ''; scheduleScan(); renderUI(); announce(enabled ? '테마 표시를 켰어.' : '테마 표시를 껐어.');
+      dirty = true; uiSignature = ''; scheduleScan({immediate:true}); renderUI(); announce(enabled ? '테마 표시를 켰어.' : '테마 표시를 껐어.');
     });
     shadow.addEventListener('keydown', event => { if (event.key === 'Escape' && panelOpen) setPanelOpen(false); });
-    uiSignature = '';
+    uiSignature = '';summarySignature='';projectOptionsSignature='';
+  }
+  function queueSearch(value){
+    if(searchFrame)cancelAnimationFrame(searchFrame);
+    // At most one panel-only render per frame; never perform a DOM scan for search.
+    searchFrame=requestAnimationFrame(()=>{searchFrame=0;if(disposed||document.hidden)return;
+      findQuery=String(value||'').trim().normalize('NFC').toLocaleLowerCase('ko').slice(0,120);
+      if(findQuery&&panelFilter==='today')panelFilter='all';listLimit=80;
+      uiSignature='';renderUI();
+    });
+  }
+  function refreshProjectOptions(){
+    const control=shadow.getElementById('jaroo-cal-project'),key=panelRevision+'|'+projectFocus;
+    if(key===projectOptionsRevision&&control.options.length)return;
+    projectOptionsRevision=key;const counts=new Map();
+    for(const r of records)for(const tag of r.projects||[])counts.set(tag,(counts.get(tag)||0)+1);
+    const options=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).slice(0,80);
+    if(projectFocus&&!options.some(([tag])=>tag===projectFocus))options.unshift([projectFocus,0]);
+    const signature=JSON.stringify(options);
+    if(signature!==projectOptionsSignature||!control.options.length){
+      projectOptionsSignature=signature;const first=uiElement('option','','전체 프로젝트');first.value='';control.replaceChildren(first);
+      for(const [tag,n] of options){const o=uiElement('option','',tag+' · '+n+(n?'':' (현재 화면에 없음)'));o.value=tag;control.append(o);}
+    }
+    if(control.value!==projectFocus)control.value=projectFocus;
+  }
+  let summarySignature='';
+  function renderSummary(){
+    if(!panelOpen||!shadow.getElementById('jaroo-cal-summary').open)return;
+    const signature=[panelRevision,projectFocus,dirty].join('|');if(signature===summarySignature)return;summarySignature=signature;
+    const body=shadow.getElementById('jaroo-cal-summary-body'),items=records.filter(r=>matchesProject(r));
+    body.replaceChildren();const counts=Object.fromEntries([...Object.keys(Model.CATEGORIES),'native'].map(k=>[k,0]));
+    let complete=0,due=0;
+    for(const r of items){counts[r.semantic?.category||'native']++;if(r.nativeDone||r.semantic?.status==='completed')complete++;if(isOpenDeadline(r,currentDay))due++;}
+    const cards=uiElement('div','summary-grid');
+    for(const [label,n] of [['확인된 일정',items.length],['완료 표시',complete],['예정 마감',due],['날짜 미확인',items.filter(r=>!r.date).length],...Object.entries(counts).map(([k,n])=>[Model.CATEGORIES[k]?.label||'기타·미분류',n])]){
+      const item=uiElement('div','summary-item');item.append(uiElement('span','',label),uiElement('b','',n));cards.append(item);
+    }
+    body.append(cards,uiElement('div','small','현재 화면에서 읽힌 일정 기준. 숨겨진 일정·화면 밖 일정은 포함하지 않으며, 일정 수는 업무 시간이나 실제 부하가 아니야.'));
+    if(!isMonthCalendarView()||coverage.size<28||coverage.size>60)return;
+    const countByDay=currentCounts,chart=uiElement('div','density-list');
+    const covered=[...coverage].sort(),span=Model.dayDiff(covered[0],covered[covered.length-1]);
+    if(span<0||span>59)return;
+    const days=Array.from({length:span+1},(_,i)=>Model.addDays(covered[0],i)),before=(new Date(days[0]+'T00:00:00Z').getUTCDay()+6)%7;
+    for(const day of ['월','화','수','목','금','토','일'])chart.append(uiElement('span','meta',day));
+    for(let i=0;i<before;i++)chart.append(uiElement('span'));
+    for(const day of days){const n=countByDay.get(day),block=uiElement('div','density-day');
+      if(n===undefined){block.title=day+' · 날짜 미확인';block.append(uiElement('span','',day.slice(-2)),uiElement('b','','–'));chart.append(block);continue;}
+      block.dataset.level=String(n===0?0:n<=2?1:n<=4?2:n<=6?3:4);
+      block.title=day+' · 확인된 일정 '+n+'개';block.append(uiElement('span','',day.slice(-2)),uiElement('b','',n));chart.append(block);}
+    body.append(chart);
+  }
+  function highlightTitle(node,value){
+    const q=findQuery.split(/\s+/u).filter(Boolean).sort((a,b)=>b.length-a.length).slice(0,8);
+    if(!q.length){node.textContent=value;return;}
+    const t=String(value).normalize('NFC'),lower=t.toLocaleLowerCase('ko');
+    let last=0;
+    while(last<t.length){
+      let at=-1,token='';
+      for(const term of q){const i=lower.indexOf(term,last);if(i>=0&&(at<0||i<at)){at=i;token=term;}}
+      if(at<0)break;
+      node.append(document.createTextNode(t.slice(last,at)),uiElement('mark','',t.slice(at,at+token.length)));
+      last=at+token.length;
+    }
+    node.append(document.createTextNode(t.slice(last)));
   }
   function announce(message) {
     if (disposed) return;
@@ -2264,10 +2551,26 @@
     shadow.getElementById('jaroo-cal-diagnostic-text').value = JSON.stringify(makeDiagnostics(), null, 2);
     announce('진단 정보를 표시했어.');
   }
+  let profileTimer=0,profileStart=null;
+  function stopProfile(show=false){
+    if(profileTimer)clearTimeout(profileTimer);profileTimer=0;
+    if(!profileStart)return;
+    const start=profileStart;profileStart=null;
+    if(!show||disposed||document.hidden)return;
+    showDiagnostics();const area=shadow.getElementById('jaroo-cal-diagnostic-text');
+    const counters={};for(const k of ['scans','layoutScans','layoutReuses','morePasses','moreSkipped','coalesced','scrollDeferred','geometryReuses','geometryFallbacks'])counters[k]=perfStats[k]-start.counters[k];
+    area.value=JSON.stringify({...makeDiagnostics(),sample:{elapsedMs:Math.round(performance.now()-start.at),...counters,scriptScanMs:Math.round((perfStats.totalScanMs-start.total)*100)/100,note:'Local passive sample; no extra scans, no FPS or CPU claim.'}},null,2);
+    announce('8초 성능 진단을 완료했어.');
+  }
+  function startProfile(){
+    stopProfile();profileStart={at:performance.now(),total:perfStats.totalScanMs,counters:{...perfStats}};
+    announce('8초 동안 실제 스캔 시간만 기록할게. 평소처럼 달력을 이용해줘.');
+    profileTimer=setTimeout(()=>stopProfile(true),8000);
+  }
   async function uiClick(event) {
     if (disposed) return;
     const button = event.target.closest?.('button'); if (!button) return;
-    if (button.dataset.filter) { panelFilter = button.dataset.filter; uiSignature = ''; renderUI(); return; }
+    if (button.dataset.filter) { panelFilter = button.dataset.filter; listLimit=80;uiSignature = ''; renderUI(); return; }
     if (button.dataset.openKey) { openRecord(button.dataset.openKey); return; }
     if (button.dataset.pinKey) {
       const key = button.dataset.pinKey;
@@ -2279,9 +2582,15 @@
     switch (button.dataset.action) {
       case 'toggle': setPanelOpen(!panelOpen); break;
       case 'close': setPanelOpen(false); break;
-      case 'refresh': dirty = true; uiSignature = ''; scheduleScan(); renderUI(); announce('현재 화면을 다시 읽는 중이야.'); break;
+      case 'refresh': dirty = true; uiSignature = ''; scheduleScan({immediate:true}); renderUI(); announce('현재 화면을 다시 읽는 중이야.'); break;
       case 'clear-pins': pins.clear(); uiSignature = ''; renderUI(); announce('고정을 모두 해제했어.'); break;
       case 'diagnostics': showDiagnostics(); break;
+      case 'profile': startProfile(); break;
+      case 'open-settings': {const details=shadow.getElementById('jaroo-cal-settings');details.open=true;details.scrollIntoView({block:'start',behavior:'instant'});break;}
+      case 'open-summary': {const details=shadow.getElementById('jaroo-cal-summary');details.open=true;renderSummary();details.scrollIntoView({block:'start',behavior:'instant'});break;}
+      case 'more-items': listLimit+=80;uiSignature='';renderUI();break;
+      case 'clear-search': {const input=shadow.getElementById('jaroo-cal-search');input.value='';queueSearch('');input.focus();break;}
+      case 'reset-display': updatePreferences({...PREF_DEFAULT});announce('표시 설정을 기본값으로 복원했어.');break;
       case 'copy-diagnostics': {
         const area = shadow.getElementById('jaroo-cal-diagnostic-text');
         try { await navigator.clipboard.writeText(area.value); announce('진단 정보를 복사했어.'); }
@@ -2294,10 +2603,11 @@
     const item = uiElement('div','event'), presentation = eventPresentation(record);
     if (presentation.color) item.style.setProperty('--accent', presentation.color);
     if (presentation.semantic) { item.dataset.semantic = 'true'; item.style.setProperty('--ink', presentation.ink);
-      if(presentation.color&&!presentation.status)item.style.setProperty('--event-title-brush',brushImage(presentation.color,.48)); }
+      if(presentation.color&&!presentation.status)item.style.setProperty('--event-title-brush',brushImage(presentation.color,displayPrefs.contrast==='soft'?.35:displayPrefs.contrast==='strong'?.64:.48)); }
     if (presentation.status) item.dataset.status = presentation.status;
     const content = uiElement('div');
-    if (presentation.deadline || presentation.priority || presentation.category || presentation.status) {
+    const due=panelFilter==='due'&&isOpenDeadline(record,currentDay);
+    if (due||presentation.deadline || presentation.priority || presentation.category || presentation.status) {
       const tags = uiElement('div','event-tags');
       if (presentation.category) {
         const category = uiElement('span','tag category',presentation.label);
@@ -2306,7 +2616,7 @@
       if (presentation.status) {
         const state = uiElement('span','tag state',presentation.statusLabel); state.title = '제목에 직접 적힌 상태 표기'; tags.append(state);
       }
-      if (presentation.deadline) {
+      if (due||presentation.deadline) {
         let label = '마감';
         if (record.date && !record.isRange) { const days = Model.dayDiff(currentDay, record.date); label += days === 0 ? ' · D-day' : days > 0 ? ` · D-${days}` : ` · D+${-days}`; }
         tags.append(uiElement('span','tag',label));
@@ -2318,7 +2628,7 @@
     const open = uiButton('event-open'); open.dataset.openKey = record.key;
     // Inline text only: a wrapping highlighter, with the same native button
     // target, accessible label, open key and delegated click behavior.
-    open.append(uiElement('span','event-title-ink',record.title));
+    const titleInk=uiElement('span','event-title-ink');highlightTitle(titleInk,record.title);open.append(titleInk);
     open.setAttribute('aria-label', `${record.title} · 기본 캘린더에서 열기`); content.append(open);
     const pin = uiButton('pin', pins.has(record.key) ? '★' : '☆'); pin.dataset.pinKey = record.key;
     pin.setAttribute('aria-pressed', String(pins.has(record.key)));
@@ -2356,8 +2666,10 @@
     const css=getComputedStyle(document.documentElement);
     const cssApplied=!enabled||Boolean(css.getPropertyValue('--jaroo-cal-bg').trim());
     const cssVersion=css.getPropertyValue('--jaroo-cal-style-version').trim();
-    const signature = JSON.stringify([panelFilter,currentDay,dirty,enabled,semanticEnabled,cssApplied,cssVersion,lastError,stats.truncated,
-      [...coverage].sort(),[...pins],records.map(r=>[r.key,r.date,r.endDate,r.isRange,r.title,r.nativeColor,r.deadline,r.priority,r.semantic])]);
+    refreshProjectOptions();renderSummary();
+    if(recordsSignatureRevision!==panelRevision){recordsSignatureRevision=panelRevision;recordsSignature=JSON.stringify(records.map(r=>[r.key,r.date,r.endDate,r.isRange,r.title,r.nativeColor,r.deadline,r.priority,r.semantic,r.nativeDone]));}
+    const signature = JSON.stringify([panelFilter,listLimit,projectFocus,findQuery,currentDay,dirty,enabled,semanticEnabled,displayPrefs.contrast,cssApplied,cssVersion,lastError,stats.truncated,
+      [...coverage].sort(),[...pins],recordsSignature]);
     if (signature === uiSignature) return; uiSignature = signature;
     const active = shadow.activeElement;
     const focusKind = active?.dataset?.pinKey ? 'pinKey' : active?.dataset?.openKey ? 'openKey' : null;
@@ -2370,17 +2682,20 @@
     const list = shadow.getElementById('jaroo-cal-list'); list.setAttribute('aria-busy', String(dirty)); list.replaceChildren();
     const {todayItems,nextItems,todayKnown,coveredDays}=summarizeWindow(records,coverage,currentDay,CONFIG.futureDays);
     // The deduplicated records are already sorted by date and title.
-    const items=panelFilter==='today'?todayItems:panelFilter==='next'?nextItems:records;
+    const baseItems=panelFilter==='today'?todayItems:panelFilter==='next'?nextItems:panelFilter==='due'?records.filter(r=>isOpenDeadline(r,currentDay)):records;
+    const items=baseItems.filter(r=>matchesProject(r)&&searchMatches(r,findQuery));
     const undated=stats.undatedRecords??records.filter(record=>!record.date).length;
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.5.11') { notes.push('E-Book v0.5.11 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.6.0') { notes.push('E-Book v0.6.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
     else if (panelFilter === 'next' && coveredDays < CONFIG.futureDays) notes.push(`다음 7일 중 ${coveredDays}일의 날짜를 확인했어. 화면 밖 일정은 포함하지 않아.`);
     else if (!coverage.size && !records.some(record=>record.date)) notes.push('날짜 범위를 확인하지 못했어. 날짜 미확인 항목은 화면 전체에서 볼 수 있어.');
+    if(panelFilter==='due')notes.push('현재 화면의 확인된 단일 날짜 [마감] 중 오늘 이후 · 완료/취소/중단 제외. 기간·날짜 미확인 일정 제외.');
+    if(projectFocus||findQuery)notes.push('집중/검색 조건은 확인된 일정 목록에 적용돼.');
     if (undated && panelFilter !== 'all') notes.push(`날짜 미확인 ${undated}개는 이 필터에서 제외돼.`);
     if (stats.truncated) notes.push(`표시 요소가 많아 최대 ${CONFIG.maxEvents}개까지만 읽었어.`);
     status.textContent = notes.join(' '); status.hidden = !notes.length;
@@ -2392,7 +2707,7 @@
       if (missing) pinned.append(uiElement('div','small',`고정한 ${missing}개는 현재 화면에서 읽히지 않아. 저장된 제목이나 상태를 대신 표시하지 않아.`));
       foundPins.forEach(record=>{pinned.append(uiElement('div','day-heading',uiDate(record.date)),uiEvent(record));});
     }
-    const heading = uiElement('div','section-heading', panelFilter==='today' ? '오늘로 확인된 항목' : panelFilter==='next' ? '다음 7일로 확인된 항목' : '현재 읽은 항목');
+    const heading = uiElement('div','section-heading', panelFilter==='today' ? '오늘로 확인된 항목' : panelFilter==='next' ? '다음 7일로 확인된 항목' : panelFilter==='due' ? '다가오는 마감 · D-day' : '현재 읽은 항목');
     if (items.length) heading.append(uiElement('span','meta',`${items.length}개 표시`)); list.append(heading);
     if (!items.length) {
       const message = dirty ? '화면 확인 중…' : lastError ? '확인한 항목을 표시할 수 없어.' :
@@ -2402,10 +2717,11 @@
       list.append(uiElement('div','empty',message));
     }
     let previousDate;
-    for (const record of items) {
+    for (const record of items.slice(0,listLimit)) {
       if (panelFilter!=='today' && record.date!==previousDate) { list.append(uiElement('div','day-heading',uiDate(record.date))); previousDate=record.date; }
       list.append(uiEvent(record));
     }
+    if(items.length>listLimit)list.append(uiButton('action',`더 표시 · ${listLimit}/${items.length}`,'more-items'));
     if (focusKind) {
       const selector = focusKind === 'pinKey' ? 'button[data-pin-key]' : 'button[data-open-key]';
       const preferred = [...shadow.getElementById(focusSection).querySelectorAll(selector)].find(button=>button.dataset[focusKind]===focusKey);
@@ -2724,9 +3040,8 @@
 
   // BEGIN_JAROO_LIFECYCLE
   // LIFECYCLE_BEGIN -- native events remain the only source of calendar data.
-  const originalThemeAttribute = document.documentElement.getAttribute('data-jaroo-calendar-theme');
   const listeners = [];
-  let queuedAt=0, delayedScan=0, lastScanEnd=-Infinity;
+  let queuedAt=null, delayedScan=0, lastScanEnd=-Infinity, lastScrollAt=-Infinity, scanUrgent=false;
   const originalFastPaint=document.documentElement.getAttribute('data-jaroo-cal-fast-paint');
   function listen(target, name, handler, options) {
     target.addEventListener(name, handler, options);
@@ -2780,21 +3095,35 @@
     return Boolean(node&&inRoots(node)&&node.closest(EVENT)&&!node.closest('[role="dialog"],[role="listbox"]')&&
       (change.type==='characterData'||change.type==='attributes'&&['aria-label','aria-labelledby'].includes(change.attributeName)));
   }
+  // Only already verified native event controls in an established month
+  // qualify. Structural, date, popup or unknown changes keep the full pass.
+  function eventVisualOnly(change){
+    if(change.type!=='attributes'||!['class','style','aria-checked','checked'].includes(change.attributeName)||
+       !layoutSnapshot?.geometry||!isMonthCalendarView())return false;
+    const n=change.target;
+    if(!(n instanceof Element)||!inRoots(n)||n.closest('[role="dialog"],[role="listbox"],[role="menu"]'))return false;
+    const owner=n.closest(EVENT);
+    if(!owner||!(owner.hasAttribute('data-jaroo-cal-event-ready')||owner.hasAttribute('data-jaroo-cal-event')))return false;
+    const structure='[data-datekey],[role="grid"],[role="gridcell"],[role="row"],[role="columnheader"]';
+    return !n.matches(structure)&&!n.querySelector(structure);
+  }
   const observer=new MutationObserver(changes=>{
     if(disposed||document.hidden)return;
-    let relevant=false,layout=false;
+    let relevant=false,layout=false,geometry=false;
     for(const change of changes){
       if(!mutationRelevant(change))continue;
       relevant=true;
-      if(!eventTextOnly(change)){layout=true;break;}
+      if(eventTextOnly(change))continue;
+      if(eventVisualOnly(change)){geometry=true;continue;}
+      layout=true;break;
     }
-    if(relevant)scheduleScan({layout,immediate:route!==location.pathname+location.search||roots.some(root=>!root.isConnected)});
+    if(relevant)scheduleScan({layout,geometry,immediate:route!==location.pathname+location.search||roots.some(root=>!root.isConnected)});
   });
   function syncContext() {
     const nextScope = accountScope(), nextRoute = location.pathname + location.search;
     const nextDay = Model.today(CONFIG.timeZone);
     const changed = nextRoute !== route || nextScope !== scope || nextDay !== currentDay;
-    if (nextScope !== scope) { pins.clear(); records = []; coverage.clear(); stats = {}; }
+    if (nextScope !== scope) { if(searchFrame)cancelAnimationFrame(searchFrame);searchFrame=0;listLimit=80;pins.clear(); records = []; coverage.clear(); currentCounts.clear(); stats = {}; projectFocus='';findQuery='';searchComposing=false;applyPreferences();if(shadow){shadow.getElementById('jaroo-cal-search').value='';}projectOptionsSignature='';panelRevision++; }
     if (changed) {
       selectedDay=null;layoutDirty=true;layoutSnapshot=null;
       route=nextRoute;scope=nextScope;currentDay=nextDay;
@@ -2808,35 +3137,55 @@
       if(root.getAttribute('data-jaroo-cal-fast-paint')!=='on')root.setAttribute('data-jaroo-cal-fast-paint','on');
     }else if(root.hasAttribute('data-jaroo-cal-fast-paint'))root.removeAttribute('data-jaroo-cal-fast-paint');
   }
+  // Coalesce nonurgent decoration scans during active scrolling. Keep the
+  // existing 60ms minimum gap and a 220ms intentional wait bound.
+  function scanDelay(now,scrollAt,queued,lastEnd,urgent){
+    if(urgent)return 0;
+    const scrollWait=queued===null?0:Math.max(0,Math.min(110-(now-scrollAt),220-(now-queued)));
+    return Math.max(0,CONFIG.minScanGapMs-(now-lastEnd),scrollWait);
+  }
+  function queueScanFrame(){
+    if(pending||disposed||document.hidden)return;
+    pending=requestAnimationFrame(()=>{
+      pending=0;
+      if(disposed||document.hidden)return;
+      const wait=scanDelay(performance.now(),lastScrollAt,queuedAt,lastScanEnd,scanUrgent);
+      if(wait>0){perfStats.scrollDeferred++;delayedScan=setTimeout(()=>{delayedScan=0;queueScanFrame();},Math.ceil(wait));return;}
+      runScan();
+    });
+  }
   function scheduleScan(options={}){
     if(disposed)return;
     const wasDirty=dirty;dirty=true;
     if(options.layout!==false)layoutDirty=true;
+    if(options.geometry)layoutProbeNeeded=true;
     if(document.hidden)return;
-    syncFastPaint(true);
-    // First/navigation work gets the next frame. Sustained event mutations
-    // cannot force a full layout scan at 60 Hz; the next nonurgent scan is
-    // bounded by a short, non-restarting gap from the last completed scan.
+    if(layoutDirty||options.immediate)syncFastPaint(true);
+    if(options.immediate)scanUrgent=true;
+    if(queuedAt===null)queuedAt=performance.now();
     if(pending){perfStats.coalesced++;return;}
     if(delayedScan){
       perfStats.coalesced++;
-      if(!options.immediate)return;
+      if(!scanUrgent)return;
       clearTimeout(delayedScan);delayedScan=0;
-    }else queuedAt=performance.now();
-    const wait=options.immediate?0:Math.max(0,CONFIG.minScanGapMs-(performance.now()-lastScanEnd));
-    if(wait>0)delayedScan=setTimeout(()=>{
-      delayedScan=0;
-      if(!disposed&&!document.hidden&&!pending)pending=requestAnimationFrame(runScan);
-    },wait);
-    else pending=requestAnimationFrame(runScan);
+    }
+    const wait=scanDelay(performance.now(),lastScrollAt,queuedAt,lastScanEnd,scanUrgent);
+    if(wait>0)delayedScan=setTimeout(()=>{delayedScan=0;queueScanFrame();},Math.ceil(wait));
+    else queueScanFrame();
     if(panelOpen&&!wasDirty&&document.body)renderUI();
+  }
+  function noteNativeScroll(event){
+    if(disposed||document.hidden)return;
+    if(event.target instanceof Element&&event.target.closest(OWN_UI))return;
+    lastScrollAt=performance.now();
   }
   function runScan(){
     if(pending)cancelAnimationFrame(pending);pending=0;
     if(delayedScan)clearTimeout(delayedScan);delayedScan=0;
     if(disposed||document.hidden)return;
+    firstPaint.check();
     const start=performance.now();
-    perfStats.lastQueueMs=queuedAt?Math.max(0,start-queuedAt):0;queuedAt=0;
+    perfStats.lastQueueMs=queuedAt===null?0:Math.max(0,start-queuedAt);queuedAt=null;scanUrgent=false;
     observer.disconnect();
     try{
       syncContext();
@@ -2847,13 +3196,14 @@
       collect();lastError='';dirty=false;perfStats.scans++;
       if(moreOpenLastScan&&moreAfterClick){clearTimeout(moreAfterClick);moreAfterClick=0;}
     }catch(_){
-      records=[];coverage.clear();stats={};layoutSnapshot=null;layoutDirty=true;
+      records=[];coverage.clear();currentCounts.clear();stats={};panelRevision++;layoutSnapshot=null;layoutDirty=true;
       moreOpenLastScan=false;lastError='달력 화면 구조를 읽지 못했어. 기본 일정은 그대로 사용할 수 있어.';dirty=false;
       for(const node of [...marked])cleanupNode(node);
     }finally{
+      layoutProbeNeeded=false;
       lastScanEnd=performance.now();
       perfStats.lastMs=Math.round((lastScanEnd-start)*100)/100;
-      perfStats.maxMs=Math.max(perfStats.maxMs,perfStats.lastMs);
+      perfStats.maxMs=Math.max(perfStats.maxMs,perfStats.lastMs);perfStats.totalScanMs+=perfStats.lastMs;
       syncFastPaint(false);observeRoots();
       if(!disposed&&document.body){syncHeaderLegend(enabled&&semanticEnabled&&!document.hidden);renderUI();}
     }
@@ -2928,7 +3278,7 @@
   }
   function dispose() {
     if (disposed) return;
-    disposed = true; observer.disconnect(); disposeHeaderLegend();
+    disposed = true; stopProfile();if(searchFrame)cancelAnimationFrame(searchFrame);searchFrame=0;firstPaint.dispose(); observer.disconnect(); disposeHeaderLegend();
     if(pending)cancelAnimationFrame(pending);pending=0;
     clearTimeout(delayedScan);delayedScan=0;
     clearTimeout(recoveryTimer);clearTimeout(moreAfterClick);layoutSnapshot=null;
@@ -2939,13 +3289,13 @@
     else document.documentElement.setAttribute('data-jaroo-calendar-theme', originalThemeAttribute);
     if(originalFastPaint===null)document.documentElement.removeAttribute('data-jaroo-cal-fast-paint');
     else document.documentElement.setAttribute('data-jaroo-cal-fast-paint',originalFastPaint);
-    host?.remove();pins.clear();records=[];roots=[];grids=[];coverage.clear();brushCache.clear();
+    for(const [name,value] of prefOriginal){if(value===null)prefRoot.removeAttribute(name);else prefRoot.setAttribute(name,value);}
+    host?.remove();pins.clear();records=[];roots=[];grids=[];coverage.clear();currentCounts.clear();brushCache.clear();projectFocus='';findQuery='';
     if (window[RUNTIME] === runtime) delete window[RUNTIME];
   }
   const runtime = Object.freeze({ version: VERSION, dispose, diagnostics: makeDiagnostics, refresh: () => scheduleScan({ immediate: true }) });
 
   window[RUNTIME]=runtime;
-  document.documentElement.setAttribute('data-jaroo-calendar-theme','ebook');
   let moreAfterClick=0;
   function isMoreTrigger(node){
     for(let p=node,d=0;p&&d<5;p=p.parentElement,d++){
@@ -2975,19 +3325,36 @@
   }
   listen(document,'visibilitychange',()=>{
     if(document.hidden){
-      observer.disconnect();if(pending)cancelAnimationFrame(pending);pending=0;queuedAt=0;
+      stopProfile();if(searchFrame)cancelAnimationFrame(searchFrame);searchFrame=0;
+      observer.disconnect();if(pending)cancelAnimationFrame(pending);pending=0;queuedAt=null;scanUrgent=false;lastScrollAt=-Infinity;layoutProbeNeeded=false;
       clearTimeout(delayedScan);delayedScan=0;
       clearTimeout(moreAfterClick);moreAfterClick=0;moreRequestUntil=0;
       dirty=true;layoutDirty=true;layoutSnapshot=null;syncFastPaint(false);
     }else{observeRoots();scheduleScan({immediate:true});}
     syncRecoveryTimer();syncHeaderLegend(enabled&&semanticEnabled&&!document.hidden);
   });
+  listen(window,'storage',event=>{
+    if(event.key!==PREF_KEY)return;
+    const old=displayPrefs;displayPrefs=loadPreferences();applyPreferences();syncPreferenceUI();
+    if(old.font!==displayPrefs.font)scheduleScan({immediate:true});
+    else if(old.contrast!==displayPrefs.contrast){uiSignature='';scheduleScan({immediate:true,layout:false});}
+  });
   listen(window,'focus',()=>scheduleScan());
   listen(window,'pageshow',()=>scheduleScan({immediate:true}));
   listen(window,'popstate',()=>scheduleScan({immediate:true}));
+  if(window.navigation)listen(window.navigation,'currententrychange',()=>{
+    if(route!==location.pathname+location.search)scheduleScan({immediate:true});
+  });
   listen(window,'resize',()=>scheduleScan());
+  // Timestamp only: no new scan on scroll, no wheel interception.
+  listen(document,'scroll',noteNativeScroll,{capture:true,passive:true});
   listen(document,'click',nativeInputSignal,true);
   listen(document,'keydown',event=>{
+    if(event.altKey&&event.shiftKey&&!event.ctrlKey&&!event.metaKey&&event.code==='KeyF'&&!event.isComposing&&!event.repeat&&event.keyCode!==229&&!event.defaultPrevented){
+      const target=event.composedPath()[0];if(target instanceof Element&&(target.closest('input,textarea,select,[contenteditable=true],[role=textbox]')||target.isContentEditable))return;
+      if(document.querySelector('[role="dialog"][aria-modal="true"]'))return;
+      event.preventDefault();setupUI();setPanelOpen(true);panelFilter='all';uiSignature='';renderUI();shadow.getElementById('jaroo-cal-search').focus();return;
+    }
     if(event.key==='Enter'||event.key===' '||event.key==='Escape')nativeInputSignal(event);
   },true);
   listen(document,'click',event=>{
