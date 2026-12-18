@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.10
+@version      0.3.11
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -109,7 +109,7 @@
     --link: var(--eb-ink) !important;
     --link-hover: var(--eb-secondary) !important;
     --jaroo-status-css-version: "6.9.1";
-    --ebook-theme-version: "0.3.10";
+    --ebook-theme-version: "0.3.11";
   }
 
   /* 02. LIGHT-PAPER BASE — do not modify Chrome frame or extension UIs. */
@@ -1448,7 +1448,7 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.10";
+    --ebook-theme-version:"0.3.11";
   }
   /* Preserve the existing procedural paper-grain SVG and only refine grid pitch. */
   html body :is(#thread,[data-testid="conversation-panel"],
@@ -2208,7 +2208,7 @@
   }
 
 
-  /* v0.3.10 — calm reading. Keep the original cool-paper palette,
+  /* v0.3.11 — calm reading. Keep the original cool-paper palette,
      22px grid and grain; only lower line opacity and improve message text.
      Do not change sidebar, Clock/Status, native controls, layout or composer. */
   :root {
@@ -2360,4 +2360,31 @@
     letter-spacing:normal!important;
   }
 
+  /* 0.3.11 — optional reading preferences. Default has no matching attribute.
+     Width applies to mounted conversation turns/native measure wrappers, never
+     the editable composer, sidebar, header, or user bubble alignment. */
+  :root { --eb-reading-settings-version:1; }
+  :root[data-ebook-reading-size="compact"] { --eb-reading-size:14px; }
+  :root[data-ebook-reading-size="large"] { --eb-reading-size:17px; }
+  :root[data-ebook-reading-size="xlarge"] { --eb-reading-size:19px; }
+  :root[data-ebook-reading-width="narrow"] { --eb-optional-reading-width:640px; }
+  :root[data-ebook-reading-width="wide"] { --eb-optional-reading-width:1040px; }
+  html:is([data-ebook-reading-width="narrow"],[data-ebook-reading-width="wide"])
+    body :is([data-testid^="conversation-turn-"],[data-turn-id],
+      [data-message-author-role="assistant"],[data-message-author-role="user"]):not(:is(form,[data-testid="composer"],[contenteditable="true"]),:is(form,[data-testid="composer"],[contenteditable="true"]) *) {
+      --thread-content-max-width:var(--eb-optional-reading-width)!important;
+  }
+  html:is([data-ebook-reading-width="narrow"],[data-ebook-reading-width="wide"])
+    body :is([data-testid^="conversation-turn-"],[data-turn-id],#thread,
+      [data-testid="conversation-thread"],[data-testid="conversation-panel"])
+    :is([class*="max-w-"][class*="thread-content-max-width"]):not(:is(form,[data-testid="composer"],#composer-background,[contenteditable="true"]),:is(form,[data-testid="composer"],#composer-background,[contenteditable="true"]) *) {
+      --thread-content-max-width:var(--eb-optional-reading-width)!important;
+      max-width:min(100%,var(--eb-optional-reading-width))!important;
+  }
+  html:is([data-ebook-reading-width="narrow"],[data-ebook-reading-width="wide"])
+    body [data-message-author-role="assistant"]
+    :is(.markdown,.prose,[data-assistant-message-content]):not(:is(.markdown,.prose,[data-assistant-message-content]) *):not(:is(form,[contenteditable="true"],[role="dialog"],[data-d-component="card"],[data-d-component="app-block"]),:is(form,[contenteditable="true"],[role="dialog"],[data-d-component="card"],[data-d-component="app-block"]) *) {
+      max-inline-size:min(100%,var(--eb-optional-reading-width))!important;
+      margin-inline:auto!important;
+  }
 }
