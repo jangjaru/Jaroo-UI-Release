@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo Google Calendar E-Book
 @namespace    jaroo.calendar.ebook
-@version      0.5.11
+@version      0.6.0
 @description  Cool E-Ink Graph Paper · paired with Calendar E-Book Companion
 @author       Jaroo
 @license      UNLICENSED
@@ -42,7 +42,7 @@
 /* Light appearance is selected in Google Calendar itself. No layout,
    event text, native date/colour data, or click targets are rewritten. */
 html[data-jaroo-calendar-theme="ebook"] {
-  --jaroo-cal-style-version: 0.5.11;
+  --jaroo-cal-style-version: 0.6.0;
   --jaroo-cal-bg:#EFF1F2;
   --jaroo-cal-sidebar:#E7EAEB;
   --jaroo-cal-surface:#F5F6F6;
@@ -1014,6 +1014,135 @@ html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-people-search-caption="t
   html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-people-search-shell="true"]:has(:focus-visible) :is([data-jaroo-cal-people-search-caption="true"],[data-jaroo-cal-people-search-input="true"]){
     text-decoration:underline!important;
     text-underline-offset:3px!important;
+  }
+}
+
+/* v0.5.15 — DevTools-confirmed native MONTH content frame.
+   Paint only the transparent parent behind the month grid's right/bottom
+   gutters. Preserve all child backgrounds and native layout/scrolling. */
+@media(forced-colors:none){
+  html[data-jaroo-calendar-theme="ebook"] body[data-viewfamily="EVENT"][data-viewkey="MONTH"] div.SGWAac{
+    background-color:var(--jaroo-cal-bg)!important;
+  }
+}
+
+/* v0.5.15 — initial native surfaces before the Companion sets its theme flag.
+   The missing-flag state is only a static preview; the user's explicit OFF
+   flag bypasses these rules. Never hide the page or change its geometry. */
+@media(forced-colors:none){
+  html:not([data-jaroo-calendar-theme]),html:not([data-jaroo-calendar-theme]) body{
+    color-scheme:light!important;background-color:#EFF1F2!important;color:#292D30;
+    font-family:"Jaroo Cal Plex Latin","Pretendard Variable","Pretendard","Noto Sans KR",sans-serif;
+  }
+  html:not([data-jaroo-calendar-theme]) body{
+    --gm3-sys-color-background:#EFF1F2;
+    --gm3-sys-color-surface:#F5F6F6;
+    --gm3-sys-color-surface-container-low:#EFF1F2;
+    --gm3-sys-color-surface-container:#E7EAEB;
+    --gm3-sys-color-surface-container-high:#E4E8EA;
+    --gm3-sys-color-on-surface:#292D30;
+  }
+  html:not([data-jaroo-calendar-theme]) :is(main,[role="main"]){background-color:#EFF1F2!important}
+  html:not([data-jaroo-calendar-theme]) :is([role="banner"],[role="complementary"]){background-color:#E7EAEB!important}
+  html:not([data-jaroo-calendar-theme]) body[data-viewfamily="EVENT"][data-viewkey="MONTH"] div.SGWAac{background-color:#EFF1F2!important}
+  /* New month grids inherit paper before their verified marker is attached.
+     Native selection, event colors, details and mini calendars are excluded. */
+  html:is([data-jaroo-calendar-theme="ebook"],:not([data-jaroo-calendar-theme]))
+    body[data-viewfamily="EVENT"][data-viewkey="MONTH"] :is(main,[role="main"])
+    [role="grid"]:has([data-datekey]):not([data-jaroo-cal-month-grid]):not(:is([role="dialog"] *,[role="menu"] *,[role="listbox"] *,[role="complementary"] *,[role="grid"] [role="grid"])){
+    background-color:#EFF1F2!important;
+    background-image:linear-gradient(to right,rgba(85,97,105,.055) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.055) 1px,transparent 1px)!important;
+    background-size:22px 22px!important;
+  }
+}
+
+
+/* v0.6.0: optional native paint only. Existing E-book selectors are retained.
+   Preferences are fixed enumerations/ranges supplied by the Companion. */
+@media(forced-colors:none){
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-font="small"]{--jaroo-cal-event-time-size:11px;}
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-font="large"]{--jaroo-cal-event-time-size:15px;}
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-font="xlarge"]{--jaroo-cal-event-time-size:16px;}
+  /* Do not enlarge date controls along with event titles. Their native hit
+     targets, compact today ring and verified layout stay unchanged. */
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-font]{--jaroo-cal-date-font-size:13px;}
+  @media(max-width:900px){
+    html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-font]{--jaroo-cal-date-font-size:12px;}
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-edges="true"] [data-jaroo-cal-month-vertical="true"]{
+    background-color:#B9C3C7!important;border-color:#B9C3C7!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-edges="true"]
+    [data-jaroo-cal-month-grid="true"] [role="gridcell"]:not([data-eventid]):not([data-eventid] *),
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-edges="true"] [data-jaroo-cal-month-column-layer="true"]{
+    border-inline-color:#B9C3C7!important;
+  }
+  /* The markers are produced from verified date cells/layers only; never
+     place a tint above native event targets or modify their dimensions. */
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-week="true"] [data-jaroo-cal-current-week="true"]{
+    background-color:#D9E4E844!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-week="true"] [data-jaroo-cal-week-label="true"]:not([data-jaroo-cal-today-label]){
+    color:#163E59!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-today="true"] [data-jaroo-cal-month-today-cell="true"]{
+    background-color:#BCD7D455!important;box-shadow:inset 0 0 0 1.5px #517E89!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-today="true"] [data-jaroo-cal-month-today-layer="true"]:not([data-jaroo-cal-month-today-cell]){
+    background-color:#BCD7D433!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-past="true"] [data-jaroo-cal-event="true"][data-jaroo-cal-past="true"]:not(:hover):not(:focus):not(:focus-within){
+    opacity:.62!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-focus="true"] [data-jaroo-cal-event="true"][data-jaroo-cal-focus-muted="true"]:not(:hover):not(:focus):not(:focus-within){
+    opacity:.30!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-urgent="true"] [data-jaroo-cal-event="true"][data-jaroo-cal-priority="true"]:not([data-jaroo-cal-completion-paint]){
+    box-shadow:inset 0 0 0 1px #A27A27!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-urgent="true"] [data-jaroo-cal-event="true"][data-jaroo-cal-deadline="true"]:not([data-jaroo-cal-completion-paint]){
+    box-shadow:inset 0 -2px 0 #C45483!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-urgent="true"] [data-jaroo-cal-event="true"][data-jaroo-cal-deadline="true"][data-jaroo-cal-priority="true"]:not([data-jaroo-cal-completion-paint]){
+    box-shadow:inset 0 0 0 1px #A27A27,inset 0 -2px 0 #C45483!important;
+  }
+  /* Density is a tiny underline, not injected text or changed geometry.
+     The panel includes the exact known counts and explains the lower bound. */
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-density="true"] [data-jaroo-cal-date-label="true"][data-jaroo-cal-density]:not([data-jaroo-cal-today-label]):not(:focus-visible){
+    text-decoration-line:underline!important;text-decoration-thickness:2px!important;text-underline-offset:3px!important;text-decoration-color:#C3CED1!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-density="true"] [data-jaroo-cal-date-label="true"][data-jaroo-cal-density="2"]:not([data-jaroo-cal-today-label]):not(:focus-visible){text-decoration-color:#9DB5BC!important}
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-density="true"] [data-jaroo-cal-date-label="true"][data-jaroo-cal-density="3"]:not([data-jaroo-cal-today-label]):not(:focus-visible){text-decoration-color:#6D939F!important}
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-density="true"] [data-jaroo-cal-date-label="true"][data-jaroo-cal-density="4"]:not([data-jaroo-cal-today-label]):not(:focus-visible){text-decoration-color:#355E6B!important;text-decoration-thickness:3px!important}
+
+}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="0"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.000);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.000) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="5"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.005);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.005) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="10"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.010);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.010) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="15"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.015);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.015) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="20"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.020);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.020) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="25"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.025);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.025) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="30"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.030);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.030) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="35"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.035);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.035) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="40"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.040);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.040) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="45"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.045);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.045) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="50"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.050);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.050) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="55"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.055);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.055) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="60"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.060);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.060) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="65"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.065);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.065) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="70"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.070);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.070) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="75"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.075);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.075) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="80"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.080);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.080) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="85"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.085);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.085) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="90"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.090);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.090) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="95"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.095);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.095) 10px 11px,transparent 11px 14px);}
+html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="100"]{--jaroo-cal-paper-grid:rgba(85,97,105,0.100);--jaroo-cal-hatch:repeating-linear-gradient(135deg,transparent 0 10px,rgba(85,97,105,0.100) 10px 11px,transparent 11px 14px);}
+
+@media(forced-colors:none){
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid]
+    body[data-viewfamily="EVENT"][data-viewkey="MONTH"] :is(main,[role="main"])
+    [role="grid"]:has([data-datekey]):not([data-jaroo-cal-month-grid]):not(:is([role="dialog"] *,[role="menu"] *,[role="listbox"] *,[role="complementary"] *,[role="grid"] [role="grid"])){
+    background-image:linear-gradient(to right,var(--jaroo-cal-paper-grid) 1px,transparent 1px),linear-gradient(to bottom,var(--jaroo-cal-paper-grid) 1px,transparent 1px)!important;
   }
 }
 
