@@ -1,3 +1,12 @@
+# Input priority — verification candidate (2026-12-18)
+
+- Candidate only; stable main and automatic-install URLs are not changed. Base: 3e2b899d1bd58c12276f05512cbdc2af97b90de8.
+- Indicators 0.3.29: input/IME-aware coalescing of nonurgent NAV/SENT/HEADER work (intentional wait limited to 500ms; old 180ms scroll cap retained). Explicit navigation bypasses the gate. Existing composer quiet timer is reused instead of reset on every key; hidden-tab cleanup and a fallback editable-mutation guard. Native editor contents, attachment events, CSS, outline and existing status evidence are not rewritten.
+- Status 6.9.19: ignore ordinary keys/IME before expensive submit checks; classify plausible native STOP/SEND/VOICE controls by existing exact evidence before requiring the unchanged visibility check. Reuse click classification. RUN/DONE and synchronization/state-machine logic unchanged.
+- CSS 0.3.10 and Clock 3.11.58: byte-identical to base. Original typography, grid, colors, spacing, and all UI styles preserved. No new timers, observers, network requests, or permissions.
+- Verification: both scripts pass node --check; 7 mock/byte-parity groups passed (512 idle scheduler conditions; 540 button combinations; 320 keyboard/IME combinations). A simulation with 50 visual requests over 2 seconds produced 50 → 4 visual passes; mock button classification needed 540 → 300 visibility checks; route/closest operations in keyboard test 640 → 2. These are synthetic operation counts, NOT measured browser speed. Local Chromium launcher has no installed executable; real Chrome timing, actual signed-in DOM and Korean IME visual/interaction regression are NOT verified. Delay of nonurgent presentation updates is intentional.
+- Test only on an isolated Chrome profile, replacing existing same-name modules (no duplicates); validate typing, attachments, project role/order, Search, status transitions and tab sync. Then review main promotion separately. Rollback: restore both scripts from the fixed base revision; CSS/Clock need no change, and no profile values are migrated.
+
 # Calm reading — CSS v0.3.10 / Indicators v0.3.28 (2026-12-18)
 
 - 사용자 선택: 기존 모눈종이 격자선 불투명도 9% → 1.8%(80% 감소); 기존 22px 간격, 배경색, 종이 질감 보존. JS 첫 페인트 브리지도 동일.
