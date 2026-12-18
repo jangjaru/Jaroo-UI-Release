@@ -25,20 +25,20 @@ Colors, font sizes, layout, icons, animations, message body (including variable 
 
 The reversible flat saturated Monokai/pixel-edge layer is available as [CSS](chatgpt/flat-neon-pixel.user.css) and [JS](chatgpt/flat-neon-pixel.user.js). Install each once, leaving Dracula 8.3.4 and Clock/Status/Mapper enabled; these existing files are unchanged. See [Korean installation and rollback instructions](docs/INSTALL_FLAT_NEON_PIXEL_v0.1.0_KO.md). Signed-in Chrome visual acceptance remains pending.
 
-## E-book Cool E-Ink Graph Paper — 2026-11-25 performance pass 2
+## E-book Cool E-Ink Graph Paper — 2026-12-18 Input priority & reading controls
 
 E-book is an independent, opt-in theme. Disable Dracula / Flat Neon visual styles when using it. The dedicated E-book Clock and Status render the final design directly, without the legacy neon layer. Replace the previous Clock/Status entries (same script names and namespaces); do not enable duplicate copies. Existing local private profile remains local.
 
 | E-book component | Version |
 |---|---|
-| [Stylus CSS](themes/ebook-ivory-mono/theme.user.css) | 0.3.10 |
-| [Indicators JS](themes/ebook-ivory-mono/indicators.user.js) | 0.3.29 (candidate) |
-| [Clock JS](themes/ebook-ivory-mono/clock.user.js) | 3.11.58 |
-| [Status JS](themes/ebook-ivory-mono/status.user.js) | 6.9.19 (candidate) |
+| [Stylus CSS](themes/ebook-ivory-mono/theme.user.css) | 0.3.11 |
+| [Indicators JS](themes/ebook-ivory-mono/indicators.user.js) | 0.3.30 |
+| [Clock JS](themes/ebook-ivory-mono/clock.user.js) | 3.11.59 |
+| [Status JS](themes/ebook-ivory-mono/status.user.js) | 6.9.20 |
 
 - [Release and installation details](themes/ebook-ivory-mono/README.md)
 - Legacy shared Clock/Status and Dracula CSS remain unchanged; the shared Mapper is now v1.3.7.
-- Source/algorithm checks completed; signed-in Chrome / Korean IME visual acceptance remains pending.
+- Input-priority scheduling, literal Search highlighting/current reading position/keyboard shortcut, optional reading controls and on-demand 8-second diagnostic. Source and mocked verification completed; signed-in Chrome / Korean IME visual acceptance remains pending.
 
 ## Google Calendar E-Book — active release v0.5.11 (2026-11-25)
 
