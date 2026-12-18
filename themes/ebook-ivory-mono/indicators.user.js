@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo E-book · Role Indicators & Clock Skin
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      0.3.28
+// @version      0.3.29
 // @description  E-book role markers, sidebar presentation, outline and safe composer attachment layout. No editable text mutation; Clock owns its first paint.
 // @match        https://chatgpt.com/*
 // @run-at       document-start
@@ -66,7 +66,7 @@
   const ALL=47;
   let dirty=0,lastRoute=location.pathname,lastRecovery=0;
   const timings={nav:0,composer:0,sent:0,header:0,divider:0,runs:0};
-  const perfPasses={},perfEvents={scheduled:0,coalesced:0,hiddenDeferred:0,scrollDeferred:0};
+  const perfPasses={},perfEvents={scheduled:0,coalesced:0,hiddenDeferred:0,scrollDeferred:0,inputDeferred:0};
   let visualScrollAt=-Infinity,visualQueuedAt=-Infinity,visualDelay=0,visualUrgent=false;
   const OWN_NODE='[data-ebook-top-hatch-layer="true"],[data-ebook-project-count-layer="true"],[data-ebook-project-count],[data-ebook-upload-divider="true"],[data-ebook-glyph="true"],.jaroo-native-badge';
   const USER_NODE='[data-message-author-role="user"],[data-user-message-bubble="true"],[data-user-message]';
@@ -1275,8 +1275,9 @@
     return !!target?.closest?.(EDITOR_NODE+',[contenteditable="true"],textarea');
   }
   function armComposerQuietTimer() {
-    clearTimeout(composerQuietTimer);composerQuietTimer=0;
-    if(disposed||composing||!deferredComposer)return;
+    // One wake-up is enough; its callback checks the latest quiet deadline.
+    // Do not cancel/recreate a timer for beforeinput + input on every key.
+    if(disposed||composing||!deferredComposer||composerQuietTimer)return;
     composerQuietTimer=setTimeout(()=>{
       composerQuietTimer=0;
       if(disposed||composing)return;
@@ -2284,12 +2285,21 @@
       markCurrentChatTitle();
     });
   }
-  // Nonurgent presentation work can wait for a brief scroll gap, but never
-  // intentionally wait over 180ms. Explicit navigation and editor/attachment
-  // work bypass this gate; Status owns its evidence and is untouched.
-  function visualWorkDelay(now,lastScroll,queued,urgent,mask){
-    if(urgent||(mask&(PASS.COMPOSER|PASS.DIVIDER)))return 0;
-    return Math.max(0,Math.min(110-(now-lastScroll),180-(now-queued)));
+  // Nonurgent presentation work can wait up to 180ms for a scroll gap or
+  // 500ms for an input burst. Explicit navigation bypasses the gate.
+  // Status evidence uses its independent scheduler; native editing is untouched.
+  function visualWorkDelay(now,lastScroll,queued,urgent,mask,editQuietUntil=composerQuietUntil,ime=composing){
+    if(urgent)return 0;
+    // Keep expensive read-only sidebar, sent typography and header passes
+    // out of the active writing burst. The native editor, attachment events
+    // and Status evidence remain independent. Bound the extra visual wait.
+    const visualMask=mask&(PASS.NAV|PASS.SENT|PASS.HEADER);
+    const editDelay=visualMask?Math.max(0,Math.min(
+      Math.max(ime?180:0,editQuietUntil-now),500-(now-queued)
+    )):0;
+    const scrollDelay=mask&(PASS.COMPOSER|PASS.DIVIDER)?0:
+      Math.max(0,Math.min(110-(now-lastScroll),180-(now-queued)));
+    return Math.max(editDelay,scrollDelay);
   }
   function cancelVisualDelay(){
     clearTimeout(visualDelay);visualDelay=0;
@@ -2302,7 +2312,9 @@
       if(disposed||document.hidden)return;
       const wait=visualWorkDelay(performance.now(),visualScrollAt,visualQueuedAt,visualUrgent,dirty);
       if(wait>0){
-        perfEvents.scrollDeferred++;
+        if((dirty&(PASS.NAV|PASS.SENT|PASS.HEADER))&&(composing||performance.now()<composerQuietUntil))
+          perfEvents.inputDeferred++;
+        else perfEvents.scrollDeferred++;
         visualDelay=setTimeout(()=>{visualDelay=0;queueVisualFrame();},Math.ceil(wait));
         return;
       }
@@ -2322,7 +2334,10 @@
     if(!Number.isFinite(visualQueuedAt))visualQueuedAt=performance.now();
     if(frame){perfEvents.coalesced++;return;}
     if(visualDelay){
-      if(!visualUrgent&&!(dirty&(PASS.COMPOSER|PASS.DIVIDER))){perfEvents.coalesced++;return;}
+      if(!visualUrgent&&(!(dirty&(PASS.COMPOSER|PASS.DIVIDER))||
+        visualWorkDelay(performance.now(),visualScrollAt,visualQueuedAt,false,dirty)>0)){
+        perfEvents.coalesced++;return;
+      }
       clearTimeout(visualDelay);visualDelay=0;
     }
     queueVisualFrame();
@@ -2342,7 +2357,7 @@
       // Streaming assistant output and ordinary editor/sidebar mutations
       // have their own scoped observers or require no helper processing.
       if(target?.closest?.('[data-message-author-role="assistant"]'))continue;
-      if(composerObserved?.contains(target))continue;
+      if(composerObserved?.contains(target)||isEditableTarget(target))continue;
       if(observedRoots.some(root=>root.contains(target)))continue;
       if(ownMutation(m))continue;
       if(target?.closest?.(NATIVE_NAV_SECTIONS)){mask|=PASS.NAV|PASS.HEADER;continue;}
@@ -2474,6 +2489,8 @@
       clearTimeout(resizeReconcileTimer);resizeReconcileTimer=0;
       clearTimeout(roleDotScrollTimer);roleDotScrollTimer=0;
       cancelVisualDelay();visualScrollAt=-Infinity;
+      clearTimeout(composerQuietTimer);composerQuietTimer=0;
+      composing=false;composerQuietUntil=0;deferredComposer=0;
       if(frame){cancelAnimationFrame(frame);frame=0;}
       if(topPositionFrame){cancelAnimationFrame(topPositionFrame);topPositionFrame=0;}
       if(roleDotPixelFrame){cancelAnimationFrame(roleDotPixelFrame);roleDotPixelFrame=0;}
@@ -2539,7 +2556,7 @@
   }
 
   window[RUNTIME] = {
-    version:'0.3.28',dispose,refresh:schedule,outlineDiagnostic,
+    version:'0.3.29',dispose,refresh:schedule,outlineDiagnostic,
     diagnostics:() => ({...errors,sorting:{...sidebarSortDiagnostics,styledRows:sidebarSortSaved.size},roots:observedRoots.length,clockSkinned:document.getElementById(CLOCK_HOST)?.getAttribute('data-ebook-clock-ready')==='true',dotMarkers:document.querySelectorAll('[data-ebook-dot-counter="true"]').length,quickNavMarkers:[...document.querySelectorAll('[data-ebook-quick-label]')].map(n=>({kind:n.getAttribute('data-ebook-quick-label'),font:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundImage})),effortMarkers:document.querySelectorAll('[data-ebook-effort-picker="true"]').length,headerMarkers:document.querySelectorAll('[data-ebook-active-title="true"]').length,uploadDivider:!!document.querySelector('[data-ebook-upload-divider="true"]'),firstPaintNav:getComputedStyle(document.documentElement).getPropertyValue('--eb-first-paint-nav').trim()==='1',opticalLeaves:opticalFontOriginal.size,opticalProjectTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-project-optical-size').trim(),opticalChatTarget:'15.333px',projectWeightLeaves:projectWeightOriginal.size,composerFrames:'css-only',mutedComposerFrames:0,promptTextLeaves:promptTypeOriginal.size,promptOpticalTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-prompt-optical-size').trim(),sentPromptTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-user-sent-optical-size').trim(),projectMarkers:[...document.querySelectorAll('[data-ebook-project-marker]')].map(n=>n.getAttribute('data-ebook-project-marker')),sidebarSeams:document.querySelectorAll('[data-ebook-sidebar-seam="true"]').length,workSwitcher: [...document.querySelectorAll('[data-ebook-switch-tab]')].map(n=>n.getAttribute('data-ebook-switch-tab')),projectCounterEnabled:false,projectCounts:[],lastPassMs:{...timings},performance:{events:{...perfEvents},passes:Object.fromEntries(Object.entries(perfPasses).map(([k,v])=>[k,{runs:v.runs,averageMs:Math.round(v.totalMs/v.runs*100)/100,peakMs:Math.round(v.peakMs*100)/100}]))},fixedSidebarTop:[...topBands.values()].map(n=>({height:n.height,visible:getComputedStyle(n.strip).visibility==='visible',pattern:getComputedStyle(n.strip).backgroundImage})),projectCountBorders:[],projectCountLayers:0,positionResizeTargets:navResizeTargets.size,visibleProjectCounts:0,projectCountAxis:null,fontAudit:fontAudit()})
   };
 })();
