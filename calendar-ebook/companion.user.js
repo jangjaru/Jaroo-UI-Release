@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.6.2
+// @version      0.6.3
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.6.2 · 2026-12-19
+ * Jaroo Calendar E-Book v0.6.3 · 2026-12-19
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -74,16 +74,18 @@
   const Model = (() => {
     const PALETTE = Object.freeze({
       meeting: '#D8EA8B', manage: '#8FE3CD', plan: '#CFC1EF', action: '#F3B9CB',
-      travel: '#FFD36A', personal: '#AFCFF7', important: '#F2D778', archived: '#A2A8AC', stopped: '#C83B42'
+      travel: '#FFD36A', personal: '#AFCFF7', holiday:'#D4D9DB', other:'#C6CED3', important: '#F2D778', archived: '#A2A8AC', stopped: '#C83B42'
     });
     const CATEGORIES = Object.freeze(Object.fromEntries([
       ['meeting', '회의·협의'], ['manage', '제작·관리'], ['plan', '기획·검토'],
-      ['action', '실행·연락'], ['travel', '출장·외근'], ['personal', '개인·휴식']
+      ['action', '실행·연락'], ['travel', '출장·외근'], ['personal', '개인·휴식'],
+      ['holiday','휴일·기념일'], ['other','기타·미분류']
     ].map(([key, label]) => [key, Object.freeze({ label, color: PALETTE[key] })])));
     const CATEGORY_TAGS = Object.freeze({
       '회의': 'meeting', '협의': 'meeting', '제작': 'manage', '관리': 'manage', '작업': 'manage',
       '기획': 'plan', '검토': 'plan', '실행': 'action', '연락': 'action',
-      '출장': 'travel', '외근': 'travel', '개인': 'personal', '휴가': 'personal'
+      '출장': 'travel', '외근': 'travel', '개인': 'personal', '휴가': 'personal',
+      '공휴일':'holiday','휴일':'holiday','기타':'other'
     });
     const STATUS_TAGS = Object.freeze({ '완료': 'completed', '취소': 'cancelled', '취소·종결': 'cancelled', '중단': 'stopped' });
     const STATUS_LABELS = Object.freeze({ completed: '완료', cancelled: '취소', stopped: '중단' });
@@ -126,6 +128,27 @@
       }
       return selected;
     }
+    // Calendar observance names only; this is not a statutory holiday
+    // determination. Project names and customer/person names never infer type.
+    function observanceName(value){
+      const v=String(value||'').trim().replace(/^(?:[○•●]\s*)+/u,'').replace(/\s+/g,'');
+      return /^(?:새해첫날|새해|신정|설날(?:연휴|전날|다음날)?|구정(?:연휴)?|추석(?:연휴|전날|다음날)?|한가위|삼일절|3[·.ㆍ]?1절|어린이날|부처님오신날|석가탄신일|현충일|광복절|개천절|한글날|크리스마스(?:이브)?|성탄절(?:전야)?|국민주권의날|섣달그믐(?:날)?|제헌절|근로자의날|노동절|대체공휴일|임시공휴일|공휴일|newyear'?sday|christmas(?:day|eve)?|chuseok|seollal)$/iu.test(v);
+    }
+    function supplementaryCategory(value,blocks=[]){
+      const body=String(value||'').trim().replace(/^(?:[○•●]\s*)+/u,'');
+      if(observanceName(body))return 'holiday';
+      // Do not reinterpret negative/unclear prose as a definite activity.
+      if(!body||body.length>360||/취소|중단|보류|미정|불참|불가|반려|제외|아님|없음|하지\s*않/u.test(body))return null;
+      if(/(?:^|[^\p{L}\p{N}_])(?:건강검진|종합검진|정기검진|예방접종|가족행사|가족\s*행사|개인\s*일정|학교\s*행사|가족여행)(?=$|[^\p{L}\p{N}_])/u.test(body))return 'personal';
+      const tail=body.replace(/\s*\((?:[01]?\d|2[0-3]):[0-5]\d\)\s*$/u,'')
+        .replace(/\s*\([^()]{1,24}\)\s*$/u,'').replace(/\s*(?:예정|목표|진행)\s*$/u,'').trim();
+      if(/(?:^|[^\p{L}\p{N}_])(?:확인|확정|결정|합의|평가|점검|검토|판단|진단|선정|수립)\s*$/u.test(tail))return 'plan';
+      if(/(?:^|[^\p{L}\p{N}_])(?:완성|준비|보완|제본|초안|취합|정리|작성|구성|개발|제작|정비)\s*$/u.test(tail))return 'manage';
+      if(/(?:^|[^\p{L}\p{N}_])(?:설치|개찰|승인|수령|보고|처리|이관|인계|인수인계|발주|신청|제출|회신|요청|조치|위임)\s*$/u.test(tail))return 'action';
+      if(/(?:^|[^\p{L}\p{N}_])(?:워크숍|워크샵|조회|설명회|발표|발표회)\s*$/u.test(tail))return 'meeting';
+      if(blocks.includes('준비'))return 'manage';
+      return null;
+    }
     function semantic(text) {
       const empty = { category: null, label: '', color: null, source: 'native', status: null, statusLabel: '' };
       if (typeof text !== 'string' || !text.trim() || text.length > 2048) return empty;
@@ -143,7 +166,8 @@
       const statusFields = { status, statusLabel: status ? STATUS_LABELS[status] : '' };
       if (categories.size > 1) return { ...empty, source: 'conflict', ...statusFields };
       const explicit = categories.size === 1 ? [...categories][0] : null;
-      const category = explicit || keywordCategory(metadata.slice(prefix.length));
+      const body=metadata.slice(prefix.length).trim();
+      const category = explicit || (observanceName(body)?'holiday':keywordCategory(body)||supplementaryCategory(body,blocks));
       if (!category) return { ...empty, ...statusFields };
       return { category, label: CATEGORIES[category].label, color: CATEGORIES[category].color, source: explicit ? 'tag' : 'keyword', ...statusFields };
     }
@@ -256,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.6.2';
+  const VERSION = '0.6.3';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -275,7 +299,7 @@
   // records, calendar/account identifiers, project names or search text.
   const PREF_KEY='jaroo.calendar.ebook.display.v1';
   const PREF_DEFAULT=Object.freeze({font:'auto',grid:55,contrast:'normal',kind:'label',today:true,week:true,past:false,edges:true,urgent:true,density:true});
-  const PREF_ENUM={font:['small','auto','large','xlarge'],contrast:['soft','normal','strong'],kind:['brush','icon','label','label-only']};
+  const PREF_ENUM={font:['small','auto','large','xlarge'],contrast:['soft','normal','strong'],kind:['icon','label','label-only']};
   function normalizePreferences(value){
     const v=value&&typeof value==='object'?value:{},out={...PREF_DEFAULT};
     for(const k of Object.keys(PREF_ENUM))if(PREF_ENUM[k].includes(v[k]))out[k]=v[k];
@@ -308,7 +332,7 @@
     syncPreferenceUI();syncCategoryUI();
   }
   applyPreferences();
-  const NON_PROJECT=new Set(['회의','협의','제작','관리','작업','기획','검토','실행','연락','출장','외근','개인','휴가',
+  const NON_PROJECT=new Set(['회의','협의','제작','관리','작업','기획','검토','실행','연락','출장','외근','개인','휴가','공휴일','휴일','기타',
     '완료','취소','취소·종결','중단','중요','최우선','마감','목표','준비','업무','일정','운영','공유','보고']);
   const projectCache=new WeakMap();
   function projectTags(title){
@@ -319,7 +343,8 @@
   }
   function matchesProject(record,focus=projectFocus){return !focus||(record.projects||projectTags(record.title)).includes(focus);}
   function categoryKey(value){return typeof value==='string'&&Object.hasOwn(Model.CATEGORIES,value)?value:'';}
-  function matchesCategory(record,focus=categoryFocus){return !focus||Boolean(record.titleConfidence&&record.semantic?.category===focus);}
+  function displayCategory(record){return record.titleConfidence&&record.semantic?.category||'other';}
+  function matchesCategory(record,focus=categoryFocus){return !focus||displayCategory(record)===focus;}
   function matchesFocus(record,project=projectFocus,category=categoryFocus){return matchesProject(record,project)&&matchesCategory(record,category);}
   function syncCategoryUI(){
     const control=shadow?.getElementById('jaroo-cal-category-focus');
@@ -338,24 +363,48 @@
     syncCategoryUI();renderUI();
     announce(chosen?Model.CATEGORIES[chosen].label+' 일정에 집중해. 다시 선택하면 해제돼.':'유형 집중을 해제했어.');
   }
-  // A single verified text leaf receives an optional CSS-only prefix. No
-  // inserted events, native title edits, or extra listeners.
-  const kindLeafCache=new WeakMap();
-  function categoryLeaf(record){
+  // Use the first genuine non-time leaf; do not insert a badge midway through
+  // a split title. Visible aria-hidden native text is valid visual evidence.
+  const kindLeafCache=new WeakMap(),kindFallbacks=new Map();
+  function firstKindText(record){
     const root=record.node;
-    for(const leaf of record.titleNodes){
-      if(leaf===root||!root.contains(leaf)||leaf.childElementCount||!leaf.matches('span,div')||
-        leaf.matches('button,a,input,[role="button"],[role="checkbox"],[contenteditable="true"],[aria-hidden="true"]')||
-        leaf.closest('svg,[role="checkbox"]')||!text(leaf.textContent)||isStandaloneEventTime(leaf.textContent))continue;
-      const signature=leaf.getAttribute('class')||'',prior=kindLeafCache.get(leaf);
-      if(prior?.signature===signature){if(prior.safe)return leaf;continue;}
-      // If already decorated, do not mistake our generated prefix for a
-      // native pseudo-element. New candidate nodes are probed once.
-      const before=getComputedStyle(leaf,'::before').content;
-      const safe=(!before||before==='none'||before==='normal'||before==='""'||leaf.hasAttribute('data-jaroo-cal-kind'));
-      kindLeafCache.set(leaf,{signature,safe});if(safe)return leaf;
+    return record.titleNodes.find(leaf=>root.contains(leaf)&&text(leaf.textContent)&&!isStandaloneEventTime(leaf.textContent)&&
+      !leaf.closest('svg,[role="checkbox"],[data-jaroo-cal-kind-fallback]'))||null;
+  }
+  function categoryLeaf(record){
+    const root=record.node,leaf=firstKindText(record);
+    if(!leaf||leaf===root||leaf.childElementCount||!leaf.matches('span,div')||
+      leaf.matches('button,a,input,[role="button"],[role="checkbox"],[contenteditable="true"]'))return null;
+    const signature=leaf.getAttribute('class')||'',prior=kindLeafCache.get(leaf);
+    if(prior?.signature===signature)return prior.safe?leaf:null;
+    const before=getComputedStyle(leaf,'::before').content;
+    const safe=emptyPseudo(before)||leaf.hasAttribute('data-jaroo-cal-kind');
+    kindLeafCache.set(leaf,{signature,safe});return safe?leaf:null;
+  }
+  function removeKindFallback(root){
+    const saved=kindFallbacks.get(root);if(!saved)return;
+    kindFallbacks.delete(root);saved.badge.remove();
+  }
+  function fallbackKindBadge(record,category){
+    // A visual-only, empty span for native direct text, complex task titles
+    // and occupied pseudo elements. No original text/ARIA/IDs are changed.
+    const root=record.node,leaf=firstKindText(record);
+    const anchor=leaf&&leaf!==root&&leaf.matches('span,div,p')&&
+      !leaf.closest('[contenteditable="true"],[role="checkbox"],svg')?leaf:root;
+    let saved=kindFallbacks.get(root);
+    if(!saved||saved.anchor!==anchor||saved.badge.parentElement!==anchor){
+      removeKindFallback(root);
+      const badge=document.createElement('span');
+      badge.setAttribute('aria-hidden','true');badge.setAttribute('data-jaroo-cal-kind-fallback','true');
+      anchor.prepend(badge);saved={anchor,badge};kindFallbacks.set(root,saved);
     }
-    return null;
+    mark(saved.badge,'data-jaroo-cal-kind',category);
+    mark(root,'data-jaroo-cal-kind-ready');
+  }
+  function reconcileKindFallbacks(){
+    for(const [root,saved] of kindFallbacks){
+      if(!root.isConnected||!saved.badge.isConnected||!markerPlan?.get(saved.badge)?.has('data-jaroo-cal-kind'))removeKindFallback(root);
+    }
   }
   // Display-only: remove matching leading category tags, not project, status,
   // deadline or authored body text. The native title/ARIA and model stay intact.
@@ -617,6 +666,7 @@
             }
           } else if (nativeDescription(value) && Model.parseNativeDateSuffix(value)) labels.push(value);
         } else if (child instanceof Element) {
+          if(child.hasAttribute('data-jaroo-cal-kind-fallback'))continue;
           if (child.closest('[role="menu"],[role="listbox"],svg,button[aria-haspopup]')) continue;
           if (!textIsRendered(child)) {
             const combined = text(child.textContent);
@@ -688,9 +738,9 @@
     const status = semantic?.status || null;
     const statusColor = status === 'stopped' ? Model.PALETTE.stopped : status ? Model.PALETTE.archived : null;
     const color = statusColor || semantic?.color || record.nativeColor || null;
-    const isSemantic = Boolean(semantic?.color || status);
-    return { active, color, semantic: isSemantic, category: semantic?.category || null,
-      label: semantic?.label || '', source: semantic?.source || 'native', status,
+    const isSemantic = Boolean(semantic?.color || status),category=active?displayCategory(record):null;
+    return { active, color, semantic: isSemantic, category,
+      label: category?Model.CATEGORIES[category].label:'', source: semantic?.category?semantic.source:active?'fallback':'native', status,
       statusLabel: semantic?.statusLabel || '',
       ink: status === 'completed' ? '#A2A8AC' : status === 'stopped' ? '#A52D35' : status ? '#535B60' : isSemantic ? '#16191B' : null,
       priority: Boolean(active && record.priority && !status),
@@ -757,6 +807,7 @@
     if(owner!==root&&owner.contains(root)&&closeLayer(owner))add(owner,'data-jaroo-cal-event-layer');
     const protectedSelector='button,a,input,[role="button"],[role="checkbox"],[role="switch"],[aria-checked],[aria-pressed],[tabindex],[aria-label],[title]';
     const decorative=n=>{
+      if(n.hasAttribute('data-jaroo-cal-kind-fallback'))return false;
       if(n.matches(protectedSelector)||n.querySelector(protectedSelector)||labels.some(l=>l===n||n.contains(l)||l.contains(n)))return false;
       const v=text(n.textContent);
       if(v&&!/^(?:circle|fiber_manual_record)$/iu.test(v))return false;
@@ -856,15 +907,15 @@
         for(const [element,key,value] of trailingTimePlan(record,shown))mark(element,key,value);
     }catch(_){/* Optional time paint cannot block normal event rendering. */}
     const paint = presentation.active && presentation.color && record.titleNodes.length;
-    if(paint&&presentation.category&&!presentation.status&&!done&&displayPrefs.kind!=='brush'){
+    if(presentation.active&&presentation.category){
       try{
         const leaf=categoryLeaf(record);
         if(leaf){
           mark(leaf,'data-jaroo-cal-kind',presentation.category);mark(node,'data-jaroo-cal-kind-ready');
           const compact=compactTitleLeaf(record,leaf,presentation.category);
           if(compact!==null)mark(leaf,'data-jaroo-cal-compact-title',compact);
-        }
-      }catch(_){/* Keep the original brush if a safe text leaf is unavailable. */}
+        }else fallbackKindBadge(record,presentation.category);
+      }catch(_){/* Never block native Calendar rendering. */}
     }
     if (paint) { rememberStyle(node,presentation.color,presentation.semantic,done?'completed':presentation.status); mark(node, 'data-jaroo-cal-color'); }
     else { removeMarker(node, 'data-jaroo-cal-color'); restoreStyle(node); }
@@ -915,6 +966,7 @@
     }
   }
   function reconcileMarkers() {
+    reconcileKindFallbacks();
     // Recycled Calendar nodes can change roles; keep only this scan's exact markers.
     for (const node of [...marked]) {
       const expected = markerPlan?.get(node);
@@ -2512,7 +2564,7 @@
     }
     prefGrid.append(selectPref('font','일정 글자 크기',[['small','작게'],['auto','기본'],['large','크게'],['xlarge','매우 크게']]),
       selectPref('contrast','일정 색상 대비',[['soft','부드럽게'],['normal','기본'],['strong','선명하게']]));
-    const categoryFormat=selectPref('kind','일정 유형 표시',[['brush','형광펜만 (기존)'],['icon','아이콘 + 형광펜'],['label','라벨 + 형광펜'],['label-only','라벨만']]);
+    const categoryFormat=selectPref('kind','일정 유형 표시',[['icon','아이콘 + 형광펜'],['label','라벨 + 형광펜'],['label-only','라벨만']]);
     const gridField=uiElement('label','pref-field','모눈 배경 강도'),gridOutput=uiElement('span');gridOutput.id='jaroo-cal-grid-value';
     const gridInput=uiElement('input');gridInput.id='jaroo-cal-pref-grid';gridInput.type='range';gridInput.min='0';gridInput.max='100';gridInput.step='5';gridInput.value=String(displayPrefs.grid);gridField.append(gridOutput,gridInput);
     const displayControls=uiElement('div','settings-body');
@@ -2599,9 +2651,9 @@
     if(!panelOpen||!shadow.getElementById('jaroo-cal-summary').open)return;
     const signature=[panelRevision,projectFocus,categoryFocus,dirty].join('|');if(signature===summarySignature)return;summarySignature=signature;
     const body=shadow.getElementById('jaroo-cal-summary-body'),items=records.filter(r=>matchesFocus(r));
-    body.replaceChildren();const counts=Object.fromEntries([...Object.keys(Model.CATEGORIES),'native'].map(k=>[k,0]));
+    body.replaceChildren();const counts=Object.fromEntries(Object.keys(Model.CATEGORIES).map(k=>[k,0]));
     let complete=0,due=0;
-    for(const r of items){counts[r.semantic?.category||'native']++;if(r.nativeDone||r.semantic?.status==='completed')complete++;if(isOpenDeadline(r,currentDay))due++;}
+    for(const r of items){counts[displayCategory(r)]++;if(r.nativeDone||r.semantic?.status==='completed')complete++;if(isOpenDeadline(r,currentDay))due++;}
     const cards=uiElement('div','summary-grid');
     for(const [label,n] of [['확인된 일정',items.length],['완료 표시',complete],['예정 마감',due],['날짜 미확인',items.filter(r=>!r.date).length],...Object.entries(counts).map(([k,n])=>[Model.CATEGORIES[k]?.label||'기타·미분류',n])]){
       const item=uiElement('div','summary-item');item.append(uiElement('span','',label),uiElement('b','',n));cards.append(item);
@@ -2722,7 +2774,7 @@
         if(displayPrefs.kind==='label'||displayPrefs.kind==='label-only'){
           category.dataset.kind='label';category.style.setProperty('--category-tone',Model.CATEGORIES[presentation.category].color);
         }
-        category.title = presentation.source === 'keyword' ? '제목 단어로 자동 분류' : '제목 앞 분류 표기 기준'; tags.append(category);
+        category.title = presentation.source === 'fallback'?'유형을 확신할 수 없어 기타로 표시':presentation.source === 'keyword' ? '제목 단어로 자동 분류' : '제목 앞 분류 표기 기준'; tags.append(category);
       }
       if (presentation.status) {
         const state = uiElement('span','tag state',presentation.statusLabel); state.title = '제목에 직접 적힌 상태 표기'; tags.append(state);
@@ -2799,7 +2851,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.6.2') { notes.push('E-Book v0.6.2 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.6.3') { notes.push('E-Book v0.6.3 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -2875,7 +2927,7 @@
     return 'hidden';
   }
 
-  const CATEGORY_ICONS=Object.freeze({"meeting":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%204h16v11H9l-5%204z%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2011h5%22%2F%3E%3C%2Fsvg%3E\")","manage":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2216%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2012h8M8%2016h5%22%2F%3E%3C%2Fsvg%3E\")","plan":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2210.5%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22m15%2015%205%205%22%2F%3E%3C%2Fsvg%3E\")","action":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m13%202-9%2012h7l-1%208%2010-12h-7z%22%2F%3E%3C%2Fsvg%3E\")","travel":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2213%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%207V4h8v3M8%207v13M16%207v13%22%2F%3E%3C%2Fsvg%3E\")","personal":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%227%22%20r%3D%223.5%22%2F%3E%3Cpath%20d%3D%22M4%2021v-2a8%208%200%200%201%2016%200v2%22%2F%3E%3C%2Fsvg%3E\")"});
+  const CATEGORY_ICONS=Object.freeze({"meeting":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%204h16v11H9l-5%204z%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2011h5%22%2F%3E%3C%2Fsvg%3E\")","manage":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2216%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2012h8M8%2016h5%22%2F%3E%3C%2Fsvg%3E\")","plan":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2210.5%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22m15%2015%205%205%22%2F%3E%3C%2Fsvg%3E\")","action":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m13%202-9%2012h7l-1%208%2010-12h-7z%22%2F%3E%3C%2Fsvg%3E\")","travel":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2213%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%207V4h8v3M8%207v13M16%207v13%22%2F%3E%3C%2Fsvg%3E\")","personal":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%227%22%20r%3D%223.5%22%2F%3E%3Cpath%20d%3D%22M4%2021v-2a8%208%200%200%201%2016%200v2%22%2F%3E%3C%2Fsvg%3E\")","holiday":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M7%203v4M17%203v4M3%2010h18M8%2015h2M14%2015h2%22%2F%3E%3C%2Fsvg%3E\")","other":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M8%2012h.1M12%2012h.1M16%2012h.1%22%2F%3E%3C%2Fsvg%3E\")"});
   function categoryIcon(key){
     const icon=uiElement('span','category-icon');icon.setAttribute('aria-hidden','true');icon.style.setProperty('--category-icon',CATEGORY_ICONS[key]);return icon;
   }
@@ -3334,6 +3386,7 @@
     }catch(_){
       records=[];coverage.clear();currentCounts.clear();stats={};panelRevision++;layoutSnapshot=null;layoutDirty=true;
       moreOpenLastScan=false;lastError='달력 화면 구조를 읽지 못했어. 기본 일정은 그대로 사용할 수 있어.';dirty=false;
+      for(const root of [...kindFallbacks.keys()])removeKindFallback(root);
       for(const node of [...marked])cleanupNode(node);
     }finally{
       layoutProbeNeeded=false;
@@ -3401,6 +3454,8 @@
       renderedEventElements: stats.eventElements || 0, datedItems: stats.datedRecords || 0,
       undatedItems: stats.undatedRecords || 0, nativeDescriptionDateItems: stats.nativeLabelDatedRecords || 0, dateRangeItems: stats.rangeRecords || 0, unknownTitleItems: stats.unknownTitles || 0, recoloredElements: stats.coloredElements || 0,
       semanticColorItems: stats.semanticItems || 0, titleKeywordCategoryItems: stats.inferredCategoryItems || 0, authoredStatusItems: stats.explicitStatusItems || 0,
+      recognizedTypeBadges: enabled&&semanticEnabled?records.filter(r=>r.node?.hasAttribute('data-jaroo-cal-kind-ready')).length:0,
+      neutralFallbackItems: enabled&&semanticEnabled?records.filter(r=>displayCategory(r)==='other').length:0,
       cappedAt1200: Boolean(stats.truncated), morePopupColoredElements: stats.morePopupPainted || 0,
       monthViewRecognized: isMonthCalendarView(),
       monthViewRecognition: /\/month(?:\/|$)/.test(location.pathname) ? 'explicit-month' : isMonthCalendarView() ? 'default-root-month-grid' : 'not-month',
@@ -3419,6 +3474,7 @@
     clearTimeout(delayedScan);delayedScan=0;
     clearTimeout(recoveryTimer);clearTimeout(moreAfterClick);layoutSnapshot=null;
     for (const remove of listeners.splice(0)) remove();
+    for (const root of [...kindFallbacks.keys()]) removeKindFallback(root);
     for (const node of [...marked]) cleanupNode(node);
     for (const node of [...eventStyles.keys()]) restoreStyle(node);
     if (originalThemeAttribute === null) document.documentElement.removeAttribute('data-jaroo-calendar-theme');
