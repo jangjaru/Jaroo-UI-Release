@@ -1,3 +1,9 @@
+# Paper theme rollback — CSS v0.3.9 / Indicators v0.3.27 (2026-12-18)
+
+- 사용자 요청으로 Paper 전환 기능 도입 전 상태(CSS v0.3.7 / Indicators v0.3.25)로 복구. 기존 격자, 색상, Search 및 프로젝트 카운터 제거 상태를 그대로 유지. Clock v3.11.58 / Status v6.9.18 변경 없음.
+- 기존 설치의 자동 업데이트를 위해 버전만 상향. 복구 파일을 이전 버전과 역비교하여 버전 문자열 외의 차이가 없음을 확인. Indicators JS 구문 검사 통과. CSS와 JS 모두 업데이트 후 새로고침.
+- 복구 기준 커밋: 9709a354bacdbe693bf021b741a74d6d704ad75d. Paper 실험은 이전 커밋에 보존.
+
 # Quiet Reading Paper — CSS v0.3.8 / Indicators v0.3.26 (2026-12-18)
 
 - 본문 격자 제거. Warm Ivory(기본, 은은한 질감), E-Ink Mono(무질감), Vintage Paper(따뜻한 미세 질감) 세 프리셋. 본문/사용자 말풍선/입력창 색감과 일반 답변 행간을 조정. 기존 사이드바, 브랜드, 역할 색상, Clock/Status, 글꼴 크기와 코드/표 구조는 유지.

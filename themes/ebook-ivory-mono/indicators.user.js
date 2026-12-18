@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo E-book · Role Indicators & Clock Skin
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      0.3.26
+// @version      0.3.27
 // @description  E-book role markers, sidebar presentation, outline and safe composer attachment layout. No editable text mutation; Clock owns its first paint.
 // @match        https://chatgpt.com/*
 // @run-at       document-start
@@ -41,40 +41,7 @@
     else{wait=new MutationObserver(()=>{if(document.documentElement){wait?.disconnect();wait=null;attach();}});wait.observe(document,{childList:true});}
     return {check,dispose:stop};
   }
-  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html){color-scheme:light!important;--jaroo-boot-font:\"Jaroo Plex Latin\",\"Pretendard Variable\",\"Pretendard\",sans-serif;--font-sans:var(--jaroo-boot-font)!important;--main-surface-primary:#EFF1F2!important;--main-surface-primary-inverse:#292D30!important;--main-surface-secondary:#F5F6F6!important;--main-surface-tertiary:#E4E8EA!important;--sidebar-surface-primary:#E7EAEB!important;--sidebar-surface-secondary:#E4E8EA!important;--sidebar-surface-tertiary:#F5F6F6!important;--bg-primary:#EFF1F2!important;--bg-secondary:#F5F6F6!important;--bg-tertiary:#E4E8EA!important;--text-primary:#292D30!important;--text-secondary:#535B60!important;--border-light:#C5CDD0!important;--border-medium:#89979E!important}\n:where(html,body){background-color:#EFF1F2!important;color:#292D30!important;font-family:var(--jaroo-boot-font)!important}\n:where(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid=\"sidebar\"]){background-color:#E7EAEB!important;color:#292D30!important}\n:where(#page-header,[data-testid=\"conversation-header\"]){background-color:#EFF1F2!important;color:#292D30!important}\n:where(#thread,[data-testid=\"conversation-panel\"],[data-testid=\"conversation-thread\"],main,[role=\"main\"]){background-color:var(--jaroo-paper-boot,#F5F3EC)!important;background-image:none!important}\n:where(html[data-ebook-reading-paper=\"e-ink\"]){--jaroo-paper-boot:#EEEFEA}\n:where(html[data-ebook-reading-paper=\"vintage\"]){--jaroo-paper-boot:#F1EADF}\n:where(#composer-background:has(:is(#prompt-textarea,[data-testid=\"prompt-textarea\"],.ProseMirror[contenteditable=\"true\"]))){background-color:#F5F6F6!important;border:2.5px solid #303438!important;border-radius:24px!important;box-shadow:none!important}\n:where(#prompt-textarea,[data-testid=\"prompt-textarea\"]){font-family:var(--jaroo-boot-font)!important;color:#292D30!important}\n}",'--ebook-theme-version','jaroo-ebook-first-paint');
-  // Quiet reading-paper preference. Only a preset ID is stored locally.
-  const PAPER_KEY='jaroo:ebook:reading-paper:v1';
-  const PAPER_ATTR='data-ebook-reading-paper';
-  const PAPER_PRESETS=Object.freeze([
-    {id:'warm-ivory',label:'Warm Ivory',description:'따뜻한 미색 종이',color:'#F5F3EC',ink:'#302E29'},
-    {id:'e-ink',label:'E-Ink Mono',description:'깨끗한 전자잉크',color:'#EEEFEA',ink:'#2C302C'},
-    {id:'vintage',label:'Vintage Paper',description:'클래식한 아날로그 종이',color:'#F1EADF',ink:'#40362C'}
-  ]);
-  const validPaper=value=>PAPER_PRESETS.some(p=>p.id===value)?value:PAPER_PRESETS[0].id;
-  let readingPaper=PAPER_PRESETS[0].id;
-  try{readingPaper=validPaper(localStorage.getItem(PAPER_KEY));}catch(_){}
-  function applyReadingPaper(){
-    const root=document.documentElement;
-    if(root&&root.getAttribute(PAPER_ATTR)!==readingPaper)root.setAttribute(PAPER_ATTR,readingPaper);
-  }
-  applyReadingPaper();
-  function chooseReadingPaper(value,persist=true){
-    const next=validPaper(value);
-    if(persist)try{localStorage.setItem(PAPER_KEY,next);}catch(_){}
-    if(readingPaper!==next){
-      readingPaper=next;applyReadingPaper();
-      schedule(PASS.SENT,true);
-    }
-    conversationOutline?.syncPaper?.();
-  }
-  function onReadingPaperStorage(event){
-    if(event.key===PAPER_KEY||event.key===null){
-      let value=event.newValue;
-      if(event.key===null)try{value=localStorage.getItem(PAPER_KEY);}catch(_){}
-      chooseReadingPaper(value,false);
-    }
-  }
-
+  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html){color-scheme:light!important;--jaroo-boot-font:\"Jaroo Plex Latin\",\"Pretendard Variable\",\"Pretendard\",sans-serif;--font-sans:var(--jaroo-boot-font)!important;--main-surface-primary:#EFF1F2!important;--main-surface-primary-inverse:#292D30!important;--main-surface-secondary:#F5F6F6!important;--main-surface-tertiary:#E4E8EA!important;--sidebar-surface-primary:#E7EAEB!important;--sidebar-surface-secondary:#E4E8EA!important;--sidebar-surface-tertiary:#F5F6F6!important;--bg-primary:#EFF1F2!important;--bg-secondary:#F5F6F6!important;--bg-tertiary:#E4E8EA!important;--text-primary:#292D30!important;--text-secondary:#535B60!important;--border-light:#C5CDD0!important;--border-medium:#89979E!important}\n:where(html,body){background-color:#EFF1F2!important;color:#292D30!important;font-family:var(--jaroo-boot-font)!important}\n:where(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid=\"sidebar\"]){background-color:#E7EAEB!important;color:#292D30!important}\n:where(#page-header,[data-testid=\"conversation-header\"]){background-color:#EFF1F2!important;color:#292D30!important}\n:where(#thread,[data-testid=\"conversation-panel\"],[data-testid=\"conversation-thread\"],main,[role=\"main\"]){background-color:#EFF1F2!important;background-image:linear-gradient(to right,rgba(85,97,105,.09) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.09) 1px,transparent 1px)!important;background-size:22px 22px!important;background-repeat:repeat!important}\n:where(#composer-background:has(:is(#prompt-textarea,[data-testid=\"prompt-textarea\"],.ProseMirror[contenteditable=\"true\"]))){background-color:#F5F6F6!important;border:2.5px solid #303438!important;border-radius:24px!important;box-shadow:none!important}\n:where(#prompt-textarea,[data-testid=\"prompt-textarea\"]){font-family:var(--jaroo-boot-font)!important;color:#292D30!important}\n}",'--ebook-theme-version','jaroo-ebook-first-paint');
   const CLOCK_HOST = 'jaroo-clock-overlay-v25';
   const SIDE_ROOTS = '#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"]';
   const TITLE_SELECTORS = '[data-thread-title="true"],[data-marquee-text],span.truncate,div.truncate,span[dir="auto"]';
@@ -2127,7 +2094,6 @@
       ':host{all:initial;position:fixed!important;right:16px!important;top:94px!important;z-index:40!important;display:block!important;font-family:var(--eb-font,"IBM Plex Mono","Pretendard Variable","Pretendard",sans-serif);color:var(--eb-ink,#292D30);font-size:13px;line-height:1.5;}' +
       '*{box-sizing:border-box}button,input{font:inherit;color:inherit}button{cursor:pointer}' +
       '.toggle{display:flex;align-items:center;gap:7px;margin-left:auto;background:#DFE3E5;border:3px solid #2B2F32;padding:4px 8px;border-radius:999px;color:var(--eb-ink,#292D30);font-weight:500;box-shadow:0 3px 8px rgba(39,47,54,.16),0 1px 2px rgba(39,47,54,.10);white-space:nowrap}' +
-      '.toolbar{display:flex;align-items:center;justify-content:flex-end;gap:7px}.toolbar .toggle{margin-left:0}.paper-toggle{display:var(--eb-paper-control-display,none);gap:6px;align-items:center;justify-content:center;background:#F5F6F6;border:1.5px solid #535B60;border-radius:999px;padding:5px 10px;min-height:36px;font-size:13px;font-weight:600;white-space:nowrap}.paper-toggle:hover,.paper-toggle[aria-expanded="true"]{background:#E7EAEB}.paper-swatch{width:17px;height:17px;flex:none;border:1px solid #888;border-radius:4px;display:inline-block}.paper-panel{width:min(286px,calc(100vw - 32px));padding:12px;margin:8px 0 0 auto;background:#F5F6F6;border:1px solid #C5CDD0;border-radius:10px;box-shadow:0 8px 24px rgba(39,47,54,.12)}.paper-heading{display:block;font-size:14px;font-weight:650;margin:0 0 8px}.paper-option{background:transparent;width:100%;display:flex;gap:10px;align-items:center;text-align:left;padding:9px;border:1px solid transparent;border-radius:6px}.paper-option:hover,.paper-option[aria-pressed="true"]{border-color:#89979E;background:#E7EAEB}.paper-option .paper-swatch{width:32px;height:32px}.paper-option .paper-name{display:block;font-weight:600;font-size:13px}.paper-description{display:block;font-size:11px;color:#535B60}.paper-check{margin-left:auto;visibility:hidden;font-weight:650}.paper-option[aria-pressed="true"] .paper-check{visibility:visible}' +
       '.toggle .outline-menu-icon{display:block;width:15px;height:15px;flex:0 0 15px;align-self:center;pointer-events:none}' +
       '.toggle .toggle-label{display:block;align-self:center;height:24px;line-height:24px;font-size:16px;font-weight:650;letter-spacing:-.025em}' +
       '.toggle:hover{background:#DFE3E5}.toggle[aria-expanded="true"]{background:#DFE3E5;color:#292D30;border-color:#2B2F32}' +
@@ -2158,51 +2124,6 @@
     toggle.append(menuIcon,node('span','toggle-label','Search'));
     toggle.type='button';toggle.setAttribute('aria-expanded','false');
     toggle.setAttribute('aria-controls','jaroo-outline-panel');toggle.setAttribute('aria-label','대화 검색 열기');
-    const paperToggle=node('button','paper-toggle');
-    paperToggle.type='button';paperToggle.setAttribute('aria-expanded','false');
-    paperToggle.setAttribute('aria-controls','jaroo-paper-panel');
-    const paperSwatch=node('span','paper-swatch');
-    paperSwatch.setAttribute('aria-hidden','true');
-    paperToggle.append(paperSwatch,node('span',null,'Paper'));
-    const paperPanel=node('section','paper-panel');
-    paperPanel.id='jaroo-paper-panel';paperPanel.hidden=true;
-    paperPanel.setAttribute('aria-label','본문 종이 스타일 선택');
-    paperPanel.append(node('strong','paper-heading','Reading Paper'));
-    const paperOptions=new Map();
-    for(const preset of PAPER_PRESETS){
-      const button=node('button','paper-option');button.type='button';
-      const swatch=node('span','paper-swatch');swatch.style.backgroundColor=preset.color;
-      swatch.setAttribute('aria-hidden','true');
-      const label=node('span',null);
-      label.append(node('span','paper-name',preset.label),node('span','paper-description',preset.description));
-      const check=node('span','paper-check','✓');check.setAttribute('aria-hidden','true');
-      button.append(swatch,label,check);paperOptions.set(preset.id,button);paperPanel.append(button);
-      button.addEventListener('click',()=>{chooseReadingPaper(preset.id);setPaperOpen(false,true);});
-    }
-    function syncPaper(){
-      const preset=PAPER_PRESETS.find(p=>p.id===readingPaper)||PAPER_PRESETS[0];
-      paperSwatch.style.backgroundColor=preset.color;
-      paperToggle.title='본문 종이 스타일 · '+preset.label;
-      paperToggle.setAttribute('aria-label','종이 스타일 변경 · '+preset.label);
-      for(const [id,button] of paperOptions)button.setAttribute('aria-pressed',String(id===preset.id));
-    }
-    function paperOutside(event){
-      if(!event.composedPath().includes(host))setPaperOpen(false);
-    }
-    function setPaperOpen(value,focus=false){
-      paperPanel.hidden=!value;
-      paperToggle.setAttribute('aria-expanded',String(value));
-      document.removeEventListener('pointerdown',paperOutside,true);
-      if(value){
-        if(open)setOpen(false,false);
-        syncPaper();
-        document.addEventListener('pointerdown',paperOutside,true);
-        if(focus)paperOptions.get(readingPaper)?.focus({preventScroll:true});
-      }else if(focus)paperToggle.focus({preventScroll:true});
-    }
-    paperToggle.addEventListener('click',()=>setPaperOpen(paperPanel.hidden,true));
-    syncPaper();
-    const toolbar=node('div','toolbar');toolbar.append(paperToggle,toggle);
     const panel=node('section','panel');panel.id='jaroo-outline-panel';panel.hidden=true;
     panel.setAttribute('aria-label','Conversation. Search');
     const head=node('div','head'),title=node('strong','title','Conversation. Search');
@@ -2223,7 +2144,7 @@
     const footActions=node('div','foot-actions');footActions.append(rescan,diag);
     foot.append(footText,footActions);
     rescan.addEventListener('click',()=>{refresh();rescan.focus({preventScroll:true});});
-    head.append(title,meta,search);panel.append(head,list,foot,report);shadow.append(style,toolbar,paperPanel,panel);
+    head.append(title,meta,search);panel.append(head,list,foot,report);shadow.append(style,toggle,panel);
     document.body.appendChild(host);
     let open=false,root=null,entries=[],timer=0,active=null,rendered=[];
     const observer=new MutationObserver(records=>{
@@ -2294,7 +2215,6 @@
       }
     }
     function setOpen(value,focus=true) {
-      if(value)setPaperOpen(false);
       open=value;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
       toggle.setAttribute('aria-label',open?'대화 검색 닫기':'대화 검색 열기');
       if(open){rendered=[];list.replaceChildren(node('div','empty','대화를 읽는 중…'));refresh();if(focus)search.focus({preventScroll:true});}
@@ -2303,14 +2223,13 @@
     toggle.addEventListener('click',()=>setOpen(!open));
     search.addEventListener('input',()=>render(true));
     shadow.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&!paperPanel.hidden){event.stopPropagation();event.preventDefault();setPaperOpen(false,true);}
-      else if(event.key==='Escape'&&open){event.stopPropagation();event.preventDefault();setOpen(false);}
+      if(event.key==='Escape'&&open){event.stopPropagation();event.preventDefault();setOpen(false);}
       else if(event.target===search)event.stopPropagation();
     });
-    return {route,host,syncPaper,sync(){if(open&&(!root||!root.isConnected||!entries.length))queue();},
-      suspend(){setPaperOpen(false);observer.disconnect();clearTimeout(timer);timer=0;root=null;},
+    return {route,host,sync(){if(open&&(!root||!root.isConnected||!entries.length))queue();},
+      suspend(){observer.disconnect();clearTimeout(timer);timer=0;root=null;},
       resume(){if(open)queue();},
-      dispose(){setPaperOpen(false);setOpen(false,false);host.remove();}};
+      dispose(){setOpen(false,false);host.remove();}};
   }
   function syncConversationOutline() {
     const route=outlineRoute(location.pathname);
@@ -2327,7 +2246,6 @@
 
   function update(mask) {
     if(disposed||!document.body||!document.documentElement)return;
-    applyReadingPaper();
     mask=deferComposerLayout(mask);
     if(!mask)return;
     // Outline owns its Shadow DOM styles, independent of the beta CSS gate.
@@ -2498,8 +2416,6 @@
     firstPaint.dispose();
     disposeRoleDotPixels();
     disposeConversationOutline();
-    window.removeEventListener('storage',onReadingPaperStorage);
-    document.documentElement?.removeAttribute(PAPER_ATTR);
     observer.disconnect();
     composerObserver.disconnect();
     pageObserver?.disconnect();
@@ -2577,7 +2493,6 @@
   document.addEventListener('load',onComposerImageLoad,true);
   for(const type of ['compositionstart','compositionend','beforeinput','input','focusout'])document.addEventListener(type,observeEditing,true);
   document.addEventListener('scroll',onRoleDotScroll,{capture:true,passive:true});
-  window.addEventListener('storage',onReadingPaperStorage);
   window.addEventListener('focus',schedule);
   window.addEventListener('popstate',onRouteOrResize);
   window.navigation?.addEventListener('currententrychange',onNavigationEntry);
@@ -2619,7 +2534,7 @@
   }
 
   window[RUNTIME] = {
-    version:'0.3.26',dispose,refresh:schedule,outlineDiagnostic,
-    diagnostics:() => ({...errors,readingPaper,sorting:{...sidebarSortDiagnostics,styledRows:sidebarSortSaved.size},roots:observedRoots.length,clockSkinned:document.getElementById(CLOCK_HOST)?.getAttribute('data-ebook-clock-ready')==='true',dotMarkers:document.querySelectorAll('[data-ebook-dot-counter="true"]').length,quickNavMarkers:[...document.querySelectorAll('[data-ebook-quick-label]')].map(n=>({kind:n.getAttribute('data-ebook-quick-label'),font:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundImage})),effortMarkers:document.querySelectorAll('[data-ebook-effort-picker="true"]').length,headerMarkers:document.querySelectorAll('[data-ebook-active-title="true"]').length,uploadDivider:!!document.querySelector('[data-ebook-upload-divider="true"]'),firstPaintNav:getComputedStyle(document.documentElement).getPropertyValue('--eb-first-paint-nav').trim()==='1',opticalLeaves:opticalFontOriginal.size,opticalProjectTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-project-optical-size').trim(),opticalChatTarget:'15.333px',projectWeightLeaves:projectWeightOriginal.size,composerFrames:'css-only',mutedComposerFrames:0,promptTextLeaves:promptTypeOriginal.size,promptOpticalTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-prompt-optical-size').trim(),sentPromptTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-user-sent-optical-size').trim(),projectMarkers:[...document.querySelectorAll('[data-ebook-project-marker]')].map(n=>n.getAttribute('data-ebook-project-marker')),sidebarSeams:document.querySelectorAll('[data-ebook-sidebar-seam="true"]').length,workSwitcher: [...document.querySelectorAll('[data-ebook-switch-tab]')].map(n=>n.getAttribute('data-ebook-switch-tab')),projectCounterEnabled:false,projectCounts:[],lastPassMs:{...timings},performance:{events:{...perfEvents},passes:Object.fromEntries(Object.entries(perfPasses).map(([k,v])=>[k,{runs:v.runs,averageMs:Math.round(v.totalMs/v.runs*100)/100,peakMs:Math.round(v.peakMs*100)/100}]))},fixedSidebarTop:[...topBands.values()].map(n=>({height:n.height,visible:getComputedStyle(n.strip).visibility==='visible',pattern:getComputedStyle(n.strip).backgroundImage})),projectCountBorders:[],projectCountLayers:0,positionResizeTargets:navResizeTargets.size,visibleProjectCounts:0,projectCountAxis:null,fontAudit:fontAudit()})
+    version:'0.3.27',dispose,refresh:schedule,outlineDiagnostic,
+    diagnostics:() => ({...errors,sorting:{...sidebarSortDiagnostics,styledRows:sidebarSortSaved.size},roots:observedRoots.length,clockSkinned:document.getElementById(CLOCK_HOST)?.getAttribute('data-ebook-clock-ready')==='true',dotMarkers:document.querySelectorAll('[data-ebook-dot-counter="true"]').length,quickNavMarkers:[...document.querySelectorAll('[data-ebook-quick-label]')].map(n=>({kind:n.getAttribute('data-ebook-quick-label'),font:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundImage})),effortMarkers:document.querySelectorAll('[data-ebook-effort-picker="true"]').length,headerMarkers:document.querySelectorAll('[data-ebook-active-title="true"]').length,uploadDivider:!!document.querySelector('[data-ebook-upload-divider="true"]'),firstPaintNav:getComputedStyle(document.documentElement).getPropertyValue('--eb-first-paint-nav').trim()==='1',opticalLeaves:opticalFontOriginal.size,opticalProjectTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-project-optical-size').trim(),opticalChatTarget:'15.333px',projectWeightLeaves:projectWeightOriginal.size,composerFrames:'css-only',mutedComposerFrames:0,promptTextLeaves:promptTypeOriginal.size,promptOpticalTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-prompt-optical-size').trim(),sentPromptTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-user-sent-optical-size').trim(),projectMarkers:[...document.querySelectorAll('[data-ebook-project-marker]')].map(n=>n.getAttribute('data-ebook-project-marker')),sidebarSeams:document.querySelectorAll('[data-ebook-sidebar-seam="true"]').length,workSwitcher: [...document.querySelectorAll('[data-ebook-switch-tab]')].map(n=>n.getAttribute('data-ebook-switch-tab')),projectCounterEnabled:false,projectCounts:[],lastPassMs:{...timings},performance:{events:{...perfEvents},passes:Object.fromEntries(Object.entries(perfPasses).map(([k,v])=>[k,{runs:v.runs,averageMs:Math.round(v.totalMs/v.runs*100)/100,peakMs:Math.round(v.peakMs*100)/100}]))},fixedSidebarTop:[...topBands.values()].map(n=>({height:n.height,visible:getComputedStyle(n.strip).visibility==='visible',pattern:getComputedStyle(n.strip).backgroundImage})),projectCountBorders:[],projectCountLayers:0,positionResizeTargets:navResizeTargets.size,visibleProjectCounts:0,projectCountAxis:null,fontAudit:fontAudit()})
   };
 })();
