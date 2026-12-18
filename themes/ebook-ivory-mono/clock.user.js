@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo's Company · Sidebar Live Clock
 // @namespace    jaroo.local.chatgpt
-// @version      3.11.58
+// @version      3.11.59
 // @description  E-book first-paint dashboard, local Life Clock profile and LCD clock; no legacy theme or remote font.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -1498,7 +1498,30 @@
     });
   }
 
-  function place() {
+
+  // Local, explicit diagnostics only; no content, IDs, network or background collector.
+  let perfSample=null;
+  function beginPerformanceSample(){
+    if(disposed)return false;
+    perfSample={at:performance.now(),passes:Object.create(null)};
+    return true;
+  }
+  function addPerformanceSample(key,ms){
+    if(!perfSample)return;
+    const item=perfSample.passes[key]||(perfSample.passes[key]={runs:0,totalMs:0,peakMs:0});
+    item.runs++;item.totalMs+=ms;item.peakMs=Math.max(item.peakMs,ms);
+  }
+  function endPerformanceSample(){
+    const current=perfSample;perfSample=null;
+    return current?{durationMs:Math.round(performance.now()-current.at),passes:current.passes}:null;
+  }
+
+  function place(){
+    if(!perfSample)return placeCore();
+    const at=performance.now();
+    try{return placeCore();}finally{addPerformanceSample('placement',performance.now()-at);}
+  }
+  function placeCore() {
     const found = visibleLogo();
     if(!found){hideWidget('header-anchor-not-found');return;}
     const logo=found.node;
@@ -1534,7 +1557,12 @@
     recordPlacement('visible','in-native-flow',{...measurements,menuTop,widgetBottom,lifeMountState});
   }
 
-  function refresh() {
+  function refresh(){
+    if(!perfSample)return refreshCore();
+    const at=performance.now();
+    try{return refreshCore();}finally{addPerformanceSample('tick',performance.now()-at);}
+  }
+  function refreshCore() {
     const now=new Date();
     const parts = Object.fromEntries(
       formatter.formatToParts(now)
@@ -1641,7 +1669,7 @@
   }
   function dispose() {
     if (disposed) return;
-    disposed = true;
+    disposed = true;perfSample=null;
     observer?.disconnect();
     resizeObserver?.disconnect();
     syncClockTimers();
@@ -1663,9 +1691,9 @@
     if (PAGE[RUNTIME_KEY]?.dispose === dispose) delete PAGE[RUNTIME_KEY];
   }
   PAGE[RUNTIME_KEY] = {
-    version: '3.11.58', dispose,
+    version: '3.11.59', dispose,beginPerformanceSample,endPerformanceSample,
     diagnostics: () => ({
-      version: '3.11.58', ...placementReport,
+      version: '3.11.59', ...placementReport,
       hostConnected: host.isConnected,
       display: getComputedStyle(host).display,
       clockPresent: Boolean(shadow.querySelector('.clock')),
