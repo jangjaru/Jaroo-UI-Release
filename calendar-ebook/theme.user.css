@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo Google Calendar E-Book
 @namespace    jaroo.calendar.ebook
-@version      0.6.1
+@version      0.6.2
 @description  Cool E-Ink Graph Paper · paired with Calendar E-Book Companion
 @author       Jaroo
 @license      UNLICENSED
@@ -42,7 +42,7 @@
 /* Light appearance is selected in Google Calendar itself. No layout,
    event text, native date/colour data, or click targets are rewritten. */
 html[data-jaroo-calendar-theme="ebook"] {
-  --jaroo-cal-style-version: 0.6.1;
+  --jaroo-cal-style-version: 0.6.2;
   --jaroo-cal-bg:#EFF1F2;
   --jaroo-cal-sidebar:#E7EAEB;
   --jaroo-cal-surface:#F5F6F6;
@@ -1148,7 +1148,7 @@ html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-grid="100"]{--jaroo-
 
 
 
-/* v0.6.1: optional, single inline category prefix on verified title leaves.
+/* v0.6.2: optional, single inline category prefix on verified title leaves.
    No native title text or event layout container is rewritten. */
 html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-kind="meeting"]{--jaroo-kind-label:"회의";--jaroo-kind-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%204h16v11H9l-5%204z%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2011h5%22%2F%3E%3C%2Fsvg%3E");}
 html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-kind="manage"]{--jaroo-kind-label:"제작";--jaroo-kind-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2216%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2012h8M8%2016h5%22%2F%3E%3C%2Fsvg%3E");}
@@ -1187,6 +1187,52 @@ html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-kind="icon"] [data-j
   }
   html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-kind="icon"] [data-jaroo-cal-kind]::before{
     forced-color-adjust:none;background-color:CanvasText!important;
+  }
+}
+
+
+/* v0.6.2: redundant leading type tags disappear ONLY when the verified
+   type badge/icon is drawn. Generated text has empty accessibility alt text.
+   Native text, event ARIA, colors, project/status/deadline tokens and model remain. */
+@media(forced-colors:none){
+  html[data-jaroo-calendar-theme="ebook"]:is([data-jaroo-cal-pref-kind="label"],[data-jaroo-cal-pref-kind="label-only"],[data-jaroo-cal-pref-kind="icon"]) [data-jaroo-cal-event="true"] [data-jaroo-cal-title="true"][data-jaroo-cal-kind][data-jaroo-cal-compact-title]{
+    font-size:0!important;letter-spacing:0!important;white-space:nowrap!important;
+    display:inline-flex!important;align-items:center!important;gap:0!important;
+    min-inline-size:0!important;max-inline-size:100%!important;
+    line-height:calc(var(--jaroo-cal-event-font-size) * 1.3)!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"]:is([data-jaroo-cal-pref-kind="label"],[data-jaroo-cal-pref-kind="label-only"],[data-jaroo-cal-pref-kind="icon"]) [data-jaroo-cal-kind][data-jaroo-cal-compact-title]::after{
+    content:attr(data-jaroo-cal-compact-title);content:attr(data-jaroo-cal-compact-title) / "";
+    font-size:var(--jaroo-cal-event-font-size)!important;font-weight:500!important;
+    font-family:var(--jaroo-cal-font)!important;letter-spacing:-.025em;line-height:1.3!important;
+    display:block!important;flex:1 1 auto!important;min-inline-size:0!important;
+    overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
+    color:var(--jaroo-cal-event-ink,var(--jaroo-cal-active-ink))!important;
+    -webkit-text-fill-color:currentColor!important;pointer-events:none;
+  }
+  html[data-jaroo-calendar-theme="ebook"]:is([data-jaroo-cal-pref-kind="label"],[data-jaroo-cal-pref-kind="label-only"]) [data-jaroo-cal-kind][data-jaroo-cal-compact-title]::before{
+    font-size:calc(var(--jaroo-cal-event-font-size) * .82)!important;flex:none!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"][data-jaroo-cal-pref-kind="icon"] [data-jaroo-cal-kind][data-jaroo-cal-compact-title]::before{
+    font-size:var(--jaroo-cal-event-font-size)!important;flex:none!important;
+  }
+  /* Verified independent native time and title branches: CSS order only,
+     not DOM reparenting. Keep a fixed clock width and truncate the title first. */
+  html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-trailing-row="true"]{
+    min-inline-size:0!important;max-inline-size:100%!important;flex-wrap:nowrap!important;
+    align-items:center!important;column-gap:4px!important;box-sizing:border-box!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-trailing-row="true"] > [data-jaroo-cal-trailing-subject="true"]{
+    order:0!important;flex:1 1 auto!important;min-inline-size:0!important;overflow:hidden!important;
+    text-overflow:ellipsis!important;white-space:nowrap!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-trailing-row="true"] > [data-jaroo-cal-trailing-clock="true"]{
+    order:1!important;flex:0 0 auto!important;margin-inline-start:auto!important;white-space:nowrap!important;
+    padding-inline-end:2px!important;
+  }
+  html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-event="true"] [data-jaroo-cal-event-time="true"][data-jaroo-cal-trailing-time="true"],
+  html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-event="true"] [data-jaroo-cal-event-time="true"][data-jaroo-cal-trailing-time="true"]::after{
+    font-size:max(9px,calc(var(--jaroo-cal-event-time-size) * .84))!important;
   }
 }
 

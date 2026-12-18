@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.6.1
+// @version      0.6.2
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.6.1 · 2026-12-19
+ * Jaroo Calendar E-Book v0.6.2 · 2026-12-19
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -256,7 +256,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.6.1';
+  const VERSION = '0.6.2';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -339,7 +339,7 @@
     announce(chosen?Model.CATEGORIES[chosen].label+' 일정에 집중해. 다시 선택하면 해제돼.':'유형 집중을 해제했어.');
   }
   // A single verified text leaf receives an optional CSS-only prefix. No
-  // inserted events, title edits, extra listeners, or authored tag removal.
+  // inserted events, native title edits, or extra listeners.
   const kindLeafCache=new WeakMap();
   function categoryLeaf(record){
     const root=record.node;
@@ -356,6 +356,53 @@
       kindLeafCache.set(leaf,{signature,safe});if(safe)return leaf;
     }
     return null;
+  }
+  // Display-only: remove matching leading category tags, not project, status,
+  // deadline or authored body text. The native title/ARIA and model stay intact.
+  function compactCategoryTitle(value,category){
+    const raw=text(value);
+    const prefix=raw.match(/^(?:\[[^\]\r\n]{1,48}\]\s*)+/u)?.[0]||'';
+    if(!prefix||!raw.slice(prefix.length).trim())return null;
+    let removed=false;
+    const kept=prefix.replace(/\[([^\]\r\n]{1,48})\]\s*/gu,(whole,tag)=>{
+      const classified=Model.semantic('['+tag.trim()+']');
+      if(classified.source==='tag'&&classified.category===category){removed=true;return '';}
+      return whole;
+    });
+    return removed?(kept+raw.slice(prefix.length)).trim():null;
+  }
+  function emptyPseudo(content){return !content||content==='none'||content==='normal'||content==='""';}
+  function compactTitleLeaf(record,leaf,category){
+    // The badge is anchored on a verified single text leaf. Only use a
+    // generated replacement if the leaf is the first non-time title text
+    // and its native after pseudo isn't already occupied.
+    if(record.titleConfidence!==2||record.titleNodes.find(n=>text(n.textContent)&&!isStandaloneEventTime(n.textContent))!==leaf)return null;
+    const clean=compactCategoryTitle(leaf.textContent,category);
+    if(clean===null)return null;
+    if(!leaf.hasAttribute('data-jaroo-cal-compact-title')&&!emptyPseudo(getComputedStyle(leaf,'::after').content))return null;
+    return clean;
+  }
+  function trailingTimePlan(record,display){
+    if(!display)return [];
+    const root=record.node,time=display.leaf;
+    const title=record.titleNodes.find(n=>n!==time&&n!==root&&root.contains(n)&&text(n.textContent)&&!isStandaloneEventTime(n.textContent));
+    if(!title||title.contains(time)||time.contains(title))return [];
+    let row=time.parentElement;
+    while(row&&root.contains(row)&&!row.contains(title))row=row.parentElement;
+    if(!row||!root.contains(row))return [];
+    const style=getComputedStyle(row);
+    if(!/^(?:inline-)?flex$/.test(style.display)||!/^row$/.test(style.flexDirection||'row'))return [];
+    const branch=n=>{while(n&&n.parentElement!==row)n=n.parentElement;return n;};
+    const clock=branch(time),subject=branch(title);
+    const protectedSelector='button,a,input,[role="button"],[role="checkbox"],[role="switch"],[aria-checked],[aria-pressed],[tabindex]';
+    if(!clock||!subject||clock===subject||clock.matches(protectedSelector)||clock.querySelector(protectedSelector)||
+       subject.matches(protectedSelector)||text(clock.textContent)!==display.before)return [];
+    // Never reorder a mixed text branch, a multiline event, or native controls.
+    // Only horizontal, compact native event rows with two independent branches.
+    if(record.titleNodes.some(n=>n!==time&&text(n.textContent)&&!subject.contains(n)))return [];
+    if(row.getBoundingClientRect().width<45)return [];
+    return [[row,'data-jaroo-cal-trailing-row','true'],[clock,'data-jaroo-cal-trailing-clock','true'],
+      [subject,'data-jaroo-cal-trailing-subject','true'],[time,'data-jaroo-cal-trailing-time','true']];
   }
   function endedBefore(record,day){return Boolean(record.date&&(record.isRange?record.endDate:record.date)<day);}
   function isOpenDeadline(record,day){
@@ -805,12 +852,18 @@
       }
       if(presentation.active&&presentation.color&&isMonthCalendarView()&&inRoots(node)&&!node.closest('[role="dialog"]'))
         for(const [element,key,value] of eventInlinePlan(record,shown))mark(element,key,value);
+      if(presentation.active&&isMonthCalendarView()&&inRoots(node)&&!node.closest('[role="dialog"]'))
+        for(const [element,key,value] of trailingTimePlan(record,shown))mark(element,key,value);
     }catch(_){/* Optional time paint cannot block normal event rendering. */}
     const paint = presentation.active && presentation.color && record.titleNodes.length;
     if(paint&&presentation.category&&!presentation.status&&!done&&displayPrefs.kind!=='brush'){
       try{
         const leaf=categoryLeaf(record);
-        if(leaf){mark(leaf,'data-jaroo-cal-kind',presentation.category);mark(node,'data-jaroo-cal-kind-ready');}
+        if(leaf){
+          mark(leaf,'data-jaroo-cal-kind',presentation.category);mark(node,'data-jaroo-cal-kind-ready');
+          const compact=compactTitleLeaf(record,leaf,presentation.category);
+          if(compact!==null)mark(leaf,'data-jaroo-cal-compact-title',compact);
+        }
       }catch(_){/* Keep the original brush if a safe text leaf is unavailable. */}
     }
     if (paint) { rememberStyle(node,presentation.color,presentation.semantic,done?'completed':presentation.status); mark(node, 'data-jaroo-cal-color'); }
@@ -2746,7 +2799,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.6.1') { notes.push('E-Book v0.6.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.6.2') { notes.push('E-Book v0.6.2 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
