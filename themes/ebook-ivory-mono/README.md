@@ -1,3 +1,17 @@
+# E-book Input Priority & Reading Controls — 2026-12-18
+
+**CSS 0.3.11 · Indicators 0.3.30 · Clock 3.11.59 · Status 6.9.20**
+
+- 기존 E-book 색상·격자·폰트·기본 크기(15.5px)·폭·사이드바·Clock·Status 기본 시각 설계와 기존 기능 유지. 입력/IME 시 비긴급 작업을 병합하여 우선 처리하고 실제 전송·첨부·탐색 작업은 기존 의미 보존. 비긴급 마커 업데이트는 잠시 지연될 수 있음.
+- Search: Alt+Shift+F (IME 제외), 현재 불러온 질문·답변 미리보기·제목의 검색어 강조, 현재 읽는 위치 표시/목록 이동. 전체 대화 본문이나 서버에 있는 과거 대화 전체 검색은 아님. 위치 추적은 Search를 열었을 때만 수행하며 닫으면 해제.
+- Search 하단 '읽기 설정 · 성능 진단': 본문 글자 크기(기본 15.5px, 14/17/19px), 본문 폭(기본, 최대 640/1040px), 기본값 복원. 현재 브라우저에 두 개 설정값만 저장하며, 편집기/코드/표 등의 원래 타이포그래피 유지. 넓게는 네이티브 DOM 폭 구조에 의존.
+- '8초 성능 측정': 입력 이벤트→다음 프레임 콜백 p95, Long Task(지원 환경), Indicators/Clock/Status 모듈별 동기 실행 횟수 및 평균/최대. 요청 시에만 실행하고 입력 텍스트·대화 내용·ID·URL을 수집하지 않으며 측정 결과를 저장/전송하지 않음. 지원하지 않는 모듈은 별도 표시. 실제 화면 출력 시간과는 다른 참고 지표.
+- 검사: 3개 JS 구문 검사, 기존 입력우선 7개 모의·원문 검증 그룹 및 신규 8개 검증 그룹 통과. 512 scheduler · 540 button classifier · 320 keyboard/IME 조합과 새 검색 리터럴/단축키/위치·설정 저장 및 복원·진단/기존 CSS와 core 원문 대조. 합성 모형에서 visual pass 50→4, visibility probe 540→300, key route/closest 640→2 (실측 렌더링 속도 또는 체감 성능 개선율 아님). 실제 로그인 Chrome 렌더링·한글 IME·확장 프로그램 상호작용은 미검증(실행 바이너리 없음).
+- 설치: [CSS](https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/theme.user.css) → [Indicators](https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/indicators.user.js) → [Clock](https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/clock.user.js) → [Status](https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/status.user.js). 기존 이름/namespace 항목을 업데이트하고 중복 활성화 금지. Ctrl+Shift+R. 다른 테마 및 공유 Mapper 변경 없음.
+- 복구 기준: 3e2b899d1bd58c12276f05512cbdc2af97b90de8. 이 판본을 보존하며 필요시 브라우저 확장 프로그램에서 해당 파일로 수동 복원. 진단은 코드/모의 검증 범위와 실제 사용 환경을 구분.
+
+---
+
 # Input priority — verification candidate (2026-12-18)
 
 - Candidate only; stable main and automatic-install URLs are not changed. Base: 3e2b899d1bd58c12276f05512cbdc2af97b90de8.
