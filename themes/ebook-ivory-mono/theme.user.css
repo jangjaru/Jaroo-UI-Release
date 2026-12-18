@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.9
+@version      0.3.10
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -109,7 +109,7 @@
     --link: var(--eb-ink) !important;
     --link-hover: var(--eb-secondary) !important;
     --jaroo-status-css-version: "6.9.1";
-    --ebook-theme-version: "0.3.9";
+    --ebook-theme-version: "0.3.10";
   }
 
   /* 02. LIGHT-PAPER BASE — do not modify Chrome frame or extension UIs. */
@@ -530,7 +530,7 @@
      No DOM reconstruction. Native sidebar and prompt controls retain their
      click/keyboard behavior. Color roles are informational, not decorations. */
   :root {
-    --eb-notebook-grid: rgba(101,116,121,.022);
+    --eb-notebook-grid: rgba(85,97,105,.018);
     --eb-composer-paper: #F3F5F3;
     --eb-composer-line: #CED6D6;
     --eb-quiet-focus: #8B989A;
@@ -1436,7 +1436,7 @@
     --eb-line:#C5CDD0!important;
     --eb-line-strong:#89979E!important;
     --eb-accent-ink:#303438!important;
-    --eb-notebook-grid:rgba(85,97,105,.09)!important;
+    --eb-notebook-grid:rgba(85,97,105,.018)!important;
     --eb-composer-paper:#F5F6F6!important;
     --eb-composer-line:#BFC8CC!important;
     --eb-quiet-focus:#7B898F!important;
@@ -1448,7 +1448,7 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.9";
+    --ebook-theme-version:"0.3.10";
   }
   /* Preserve the existing procedural paper-grain SVG and only refine grid pitch. */
   html body :is(#thread,[data-testid="conversation-panel"],
@@ -2205,6 +2205,159 @@
   )) {
     font-size:var(--eb-code-block-reading-size)!important;
     line-height:1.55!important;
+  }
+
+
+  /* v0.3.10 — calm reading. Keep the original cool-paper palette,
+     22px grid and grain; only lower line opacity and improve message text.
+     Do not change sidebar, Clock/Status, native controls, layout or composer. */
+  :root {
+    --eb-reading-font:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sans-serif;
+    --eb-reading-size:15.5px;
+    --eb-reading-weight:450;
+    --eb-reading-line:1.75;
+    --eb-reading-tracking:normal;
+    --eb-user-sent-optical-size:var(--eb-reading-size)!important;
+    --eb-prompt-sent-weight:var(--eb-reading-weight)!important;
+  }
+  /* Actual prose leaves and nested text. Data/code and widgets keep their
+     original sizing and IBM Plex Mono treatment. */
+  html body :is(
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(p,li,dd,dt,blockquote,[data-d-text-flow],[data-d-component="text"],.whitespace-pre-wrap,.markdown,.prose,[data-assistant-message-content]),
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(p,li,dd,dt,blockquote,[data-d-text-flow],[data-d-component="text"],.whitespace-pre-wrap,.markdown,.prose,[data-assistant-message-content]) :is(span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow]),
+    :is([data-user-message],[data-user-message-bubble="true"],.bg-user-message,[data-ebook-prompt-text="sent"]),
+    :is([data-user-message],[data-user-message-bubble="true"],.bg-user-message,[data-ebook-prompt-text="sent"]) :is(p,li,span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow],.whitespace-pre-wrap)
+  ):not(:is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time,h1,h2,h3,
+      h4,h5,h6,[role="heading"],
+      [data-d-component="title"]
+    ), :is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time,h1,h2,h3,
+      h4,h5,h6,[role="heading"],
+      [data-d-component="title"]
+    ) *) {
+    font-family:var(--eb-reading-font)!important;
+    font-size:var(--eb-reading-size)!important;
+    font-weight:var(--eb-reading-weight)!important;
+    line-height:var(--eb-reading-line)!important;
+    letter-spacing:var(--eb-reading-tracking)!important;
+  }
+
+  /* Preserve semantic emphasis and existing title size hierarchy. */
+  html body :is(
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(p,li,dd,dt,blockquote,[data-d-text-flow],[data-d-component="text"],.whitespace-pre-wrap,.markdown,.prose,[data-assistant-message-content]) :is(strong,b,.font-bold,[data-d-weight="bold"],[data-d-text-weight="bold"]),
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(p,li,dd,dt,blockquote,[data-d-text-flow],[data-d-component="text"],.whitespace-pre-wrap,.markdown,.prose,[data-assistant-message-content]) :is(strong,b,.font-bold,[data-d-weight="bold"],[data-d-text-weight="bold"]) :is(span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow]),
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(strong,b,.font-bold,[data-d-weight="bold"],[data-d-text-weight="bold"]),
+    :is([data-user-message],[data-user-message-bubble="true"],.bg-user-message,[data-ebook-prompt-text="sent"]) :is(strong,b,.font-bold,[data-d-weight="bold"],[data-d-text-weight="bold"]) :is(span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow])
+  ):not(:is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time,h1,h2,h3,
+      h4,h5,h6,[role="heading"],
+      [data-d-component="title"]
+    ), :is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time,h1,h2,h3,
+      h4,h5,h6,[role="heading"],
+      [data-d-component="title"]
+    ) *) {
+    font-weight:600!important;
+  }
+  html body :is(
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(p,li,dd,dt,blockquote,[data-d-text-flow],[data-d-component="text"],.whitespace-pre-wrap,.markdown,.prose,[data-assistant-message-content]) :is(.font-semibold,[data-d-weight="semibold"],[data-d-text-weight="semibold"]),
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(p,li,dd,dt,blockquote,[data-d-text-flow],[data-d-component="text"],.whitespace-pre-wrap,.markdown,.prose,[data-assistant-message-content]) :is(.font-semibold,[data-d-weight="semibold"],[data-d-text-weight="semibold"]) :is(span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow]),
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(.font-semibold,[data-d-weight="semibold"],[data-d-text-weight="semibold"]),
+    :is([data-user-message],[data-user-message-bubble="true"],.bg-user-message,[data-ebook-prompt-text="sent"]) :is(.font-semibold,[data-d-weight="semibold"],[data-d-text-weight="semibold"]) :is(span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow])
+  ):not(:is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time,h1,h2,h3,
+      h4,h5,h6,[role="heading"],
+      [data-d-component="title"]
+    ), :is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time,h1,h2,h3,
+      h4,h5,h6,[role="heading"],
+      [data-d-component="title"]
+    ) *) {
+    font-weight:550!important;
+  }
+  html body :is(
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(h1,h2,h3,h4,h5,h6,[role="heading"],[data-d-component="title"]),
+    :is([data-message-author-role="assistant"],[data-message-author-role="user"],[data-user-message],[data-user-message-bubble="true"],.bg-user-message) :is(h1,h2,h3,h4,h5,h6,[role="heading"],[data-d-component="title"]) :is(span,div,a,strong,b,em,i,small,[data-d-component="text"],[data-d-text-flow])
+  ):not(:is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time
+    ), :is(
+      pre,code,kbd,samp,
+      table,[role="table"],[data-d-component="table"],[data-d-component="code-block"],
+      [data-testid="code-block"],[data-testid="code-block-content"],[data-d-component="math"],[data-d-component="card"],
+      [data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[data-d-component="input"],
+      [data-d-component="select"],[data-d-component="checkbox"],[data-d-component="radio-group"],[data-d-component="slider"],
+      [data-d-component="carousel"],[data-d-component="app-block"],[role="img"],svg,
+      button,[role="button"],[role="toolbar"],[role="menu"],
+      [role="dialog"],[role="textbox"],[contenteditable="true"],[data-testid*="attachment" i],
+      [data-testid*="upload" i],[data-testid*="file" i],[aria-hidden="true"],.sr-only,
+      time
+    ) *) {
+    font-family:var(--eb-reading-font)!important;
+    letter-spacing:normal!important;
   }
 
 }

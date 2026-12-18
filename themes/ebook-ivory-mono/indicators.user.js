@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo E-book · Role Indicators & Clock Skin
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      0.3.27
+// @version      0.3.28
 // @description  E-book role markers, sidebar presentation, outline and safe composer attachment layout. No editable text mutation; Clock owns its first paint.
 // @match        https://chatgpt.com/*
 // @run-at       document-start
@@ -41,7 +41,7 @@
     else{wait=new MutationObserver(()=>{if(document.documentElement){wait?.disconnect();wait=null;attach();}});wait.observe(document,{childList:true});}
     return {check,dispose:stop};
   }
-  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html){color-scheme:light!important;--jaroo-boot-font:\"Jaroo Plex Latin\",\"Pretendard Variable\",\"Pretendard\",sans-serif;--font-sans:var(--jaroo-boot-font)!important;--main-surface-primary:#EFF1F2!important;--main-surface-primary-inverse:#292D30!important;--main-surface-secondary:#F5F6F6!important;--main-surface-tertiary:#E4E8EA!important;--sidebar-surface-primary:#E7EAEB!important;--sidebar-surface-secondary:#E4E8EA!important;--sidebar-surface-tertiary:#F5F6F6!important;--bg-primary:#EFF1F2!important;--bg-secondary:#F5F6F6!important;--bg-tertiary:#E4E8EA!important;--text-primary:#292D30!important;--text-secondary:#535B60!important;--border-light:#C5CDD0!important;--border-medium:#89979E!important}\n:where(html,body){background-color:#EFF1F2!important;color:#292D30!important;font-family:var(--jaroo-boot-font)!important}\n:where(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid=\"sidebar\"]){background-color:#E7EAEB!important;color:#292D30!important}\n:where(#page-header,[data-testid=\"conversation-header\"]){background-color:#EFF1F2!important;color:#292D30!important}\n:where(#thread,[data-testid=\"conversation-panel\"],[data-testid=\"conversation-thread\"],main,[role=\"main\"]){background-color:#EFF1F2!important;background-image:linear-gradient(to right,rgba(85,97,105,.09) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.09) 1px,transparent 1px)!important;background-size:22px 22px!important;background-repeat:repeat!important}\n:where(#composer-background:has(:is(#prompt-textarea,[data-testid=\"prompt-textarea\"],.ProseMirror[contenteditable=\"true\"]))){background-color:#F5F6F6!important;border:2.5px solid #303438!important;border-radius:24px!important;box-shadow:none!important}\n:where(#prompt-textarea,[data-testid=\"prompt-textarea\"]){font-family:var(--jaroo-boot-font)!important;color:#292D30!important}\n}",'--ebook-theme-version','jaroo-ebook-first-paint');
+  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html){color-scheme:light!important;--jaroo-boot-font:\"Jaroo Plex Latin\",\"Pretendard Variable\",\"Pretendard\",sans-serif;--font-sans:var(--jaroo-boot-font)!important;--main-surface-primary:#EFF1F2!important;--main-surface-primary-inverse:#292D30!important;--main-surface-secondary:#F5F6F6!important;--main-surface-tertiary:#E4E8EA!important;--sidebar-surface-primary:#E7EAEB!important;--sidebar-surface-secondary:#E4E8EA!important;--sidebar-surface-tertiary:#F5F6F6!important;--bg-primary:#EFF1F2!important;--bg-secondary:#F5F6F6!important;--bg-tertiary:#E4E8EA!important;--text-primary:#292D30!important;--text-secondary:#535B60!important;--border-light:#C5CDD0!important;--border-medium:#89979E!important}\n:where(html,body){background-color:#EFF1F2!important;color:#292D30!important;font-family:var(--jaroo-boot-font)!important}\n:where(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid=\"sidebar\"]){background-color:#E7EAEB!important;color:#292D30!important}\n:where(#page-header,[data-testid=\"conversation-header\"]){background-color:#EFF1F2!important;color:#292D30!important}\n:where(#thread,[data-testid=\"conversation-panel\"],[data-testid=\"conversation-thread\"],main,[role=\"main\"]){background-color:#EFF1F2!important;background-image:linear-gradient(to right,rgba(85,97,105,.018) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.018) 1px,transparent 1px)!important;background-size:22px 22px!important;background-repeat:repeat!important}\n:where(#composer-background:has(:is(#prompt-textarea,[data-testid=\"prompt-textarea\"],.ProseMirror[contenteditable=\"true\"]))){background-color:#F5F6F6!important;border:2.5px solid #303438!important;border-radius:24px!important;box-shadow:none!important}\n:where(#prompt-textarea,[data-testid=\"prompt-textarea\"]){font-family:var(--jaroo-boot-font)!important;color:#292D30!important}\n}",'--ebook-theme-version','jaroo-ebook-first-paint');
   const CLOCK_HOST = 'jaroo-clock-overlay-v25';
   const SIDE_ROOTS = '#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"]';
   const TITLE_SELECTORS = '[data-thread-title="true"],[data-marquee-text],span.truncate,div.truncate,span[dir="auto"]';
@@ -1837,7 +1837,7 @@
      leaves; this is why font-size looked unchanged. Original inline values
      are restored on disable or script update. */
   const promptTypeOriginal=new Map();
-  const promptTypeProps=['font-size','font-weight','font-synthesis-weight','letter-spacing','color','-webkit-text-fill-color','line-height'];
+  const promptTypeProps=['font-family','font-size','font-weight','font-synthesis-weight','letter-spacing','color','-webkit-text-fill-color','line-height'];
   function markSentPromptTypography() {
     const chosen=new Map();
     const tokens=getComputedStyle(document.documentElement);
@@ -1847,6 +1847,10 @@
     const sentReading=tokens.getPropertyValue('--eb-user-sent-optical-size').trim()||'16.067px';
     const ink=tokens.getPropertyValue('--eb-prompt-sent-ink').trim()||'#292D30';
     const sentWeight=tokens.getPropertyValue('--eb-prompt-sent-weight').trim()||'572';
+    // Stylus owns the reading font; retain the old behavior with older CSS.
+    const readingFamily=tokens.getPropertyValue('--eb-reading-font').trim();
+    const readingLine=tokens.getPropertyValue('--eb-reading-line').trim()||'1.55';
+    const readingTracking=tokens.getPropertyValue('--eb-reading-tracking').trim()||'-0.01em';
     const hasDirectText=el=>{
       for(const node of el.childNodes)
         if(node.nodeType===Node.TEXT_NODE&&(node.nodeValue||'').trim().length>0)return true;
@@ -1854,7 +1858,7 @@
     };
     const add=(el,kind)=>{
       if(isEditableTarget(el))return;
-      if(el.closest('button,[role="button"],[role="toolbar"],svg,pre,code,kbd,samp,table,[role="table"],[data-d-component="math"]'))return;
+      if(el.closest('button,[role="button"],[role="toolbar"],svg,pre,code,kbd,samp,table,[role="table"],[data-d-component="math"],[data-d-component="table"],[data-d-component="code-block"],[data-testid="code-block"],[data-d-component="card"],[data-d-component="chart"],[data-d-component="button"],[data-d-component="badge"],[role="img"],[role="heading"],[data-d-component="title"],h1,h2,h3,h4,h5,h6,strong,b,.font-bold,.font-semibold,[data-d-weight="bold"],[data-d-weight="semibold"],[data-d-text-weight="bold"],[data-d-text-weight="semibold"],[data-testid*="attachment" i],[data-testid*="file" i],[data-testid*="upload" i]'))return;
       if(el.closest('[aria-hidden="true"],.sr-only'))return;
       chosen.set(el,kind);
     };
@@ -1887,9 +1891,10 @@
       }
       promptTypeOriginal.delete(el);
     }
-    const baseRequired=Object.entries({'font-size':sentReading,'line-height':'1.55'});
+    const baseRequired=Object.entries({'font-size':sentReading,'line-height':readingLine});
+    if(readingFamily)baseRequired.push(['font-family',readingFamily]);
     const sentRequired=[...baseRequired,...Object.entries({
-      'font-weight':sentWeight,'font-synthesis-weight':'none','letter-spacing':'-0.01em',
+      'font-weight':sentWeight,'font-synthesis-weight':'none','letter-spacing':readingTracking,
       color:ink,'-webkit-text-fill-color':ink
     })];
     for(const [el,kind] of chosen){
@@ -2534,7 +2539,7 @@
   }
 
   window[RUNTIME] = {
-    version:'0.3.27',dispose,refresh:schedule,outlineDiagnostic,
+    version:'0.3.28',dispose,refresh:schedule,outlineDiagnostic,
     diagnostics:() => ({...errors,sorting:{...sidebarSortDiagnostics,styledRows:sidebarSortSaved.size},roots:observedRoots.length,clockSkinned:document.getElementById(CLOCK_HOST)?.getAttribute('data-ebook-clock-ready')==='true',dotMarkers:document.querySelectorAll('[data-ebook-dot-counter="true"]').length,quickNavMarkers:[...document.querySelectorAll('[data-ebook-quick-label]')].map(n=>({kind:n.getAttribute('data-ebook-quick-label'),font:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundImage})),effortMarkers:document.querySelectorAll('[data-ebook-effort-picker="true"]').length,headerMarkers:document.querySelectorAll('[data-ebook-active-title="true"]').length,uploadDivider:!!document.querySelector('[data-ebook-upload-divider="true"]'),firstPaintNav:getComputedStyle(document.documentElement).getPropertyValue('--eb-first-paint-nav').trim()==='1',opticalLeaves:opticalFontOriginal.size,opticalProjectTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-project-optical-size').trim(),opticalChatTarget:'15.333px',projectWeightLeaves:projectWeightOriginal.size,composerFrames:'css-only',mutedComposerFrames:0,promptTextLeaves:promptTypeOriginal.size,promptOpticalTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-prompt-optical-size').trim(),sentPromptTarget:getComputedStyle(document.documentElement).getPropertyValue('--eb-user-sent-optical-size').trim(),projectMarkers:[...document.querySelectorAll('[data-ebook-project-marker]')].map(n=>n.getAttribute('data-ebook-project-marker')),sidebarSeams:document.querySelectorAll('[data-ebook-sidebar-seam="true"]').length,workSwitcher: [...document.querySelectorAll('[data-ebook-switch-tab]')].map(n=>n.getAttribute('data-ebook-switch-tab')),projectCounterEnabled:false,projectCounts:[],lastPassMs:{...timings},performance:{events:{...perfEvents},passes:Object.fromEntries(Object.entries(perfPasses).map(([k,v])=>[k,{runs:v.runs,averageMs:Math.round(v.totalMs/v.runs*100)/100,peakMs:Math.round(v.peakMs*100)/100}]))},fixedSidebarTop:[...topBands.values()].map(n=>({height:n.height,visible:getComputedStyle(n.strip).visibility==='visible',pattern:getComputedStyle(n.strip).backgroundImage})),projectCountBorders:[],projectCountLayers:0,positionResizeTargets:navResizeTargets.size,visibleProjectCounts:0,projectCountAxis:null,fontAudit:fontAudit()})
   };
 })();
