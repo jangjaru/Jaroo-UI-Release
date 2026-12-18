@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Status & Command Center
 // @namespace    jaroo-company.local
-// @version      6.9.18
+// @version      6.9.19
 // @description  E-book RUN/DONE and ALL/ONLY; first-paint quiet controls, verified native-state detection and cross-tab synchronization.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -15,7 +15,7 @@
   const RUNTIME = '__jarooCommandCenterRuntimeV4';
   window[RUNTIME]?.dispose?.();
   window.__jarooNativeCapture?.stop?.();
-  const VERSION = '6.9.18';
+  const VERSION = '6.9.19';
   const HOVER_MS = 400;
   const ROOTS = '#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"]';
   const ARCHIVE = '[data-sidebar-archive-chatgpt-id]';
@@ -620,16 +620,19 @@
       return true;
     }
     function buttonKind(button) {
-      if (!(button instanceof Element) || !button.matches('button') || !visible(button)) return null;
+      if (!(button instanceof Element) || !button.matches('button')) return null;
       const label = normalize(button.getAttribute('aria-label') || button.getAttribute('title') || button.textContent);
       if (label.length > 80 || VOICE_OTHER.test(label)) return null;
       const testId = button.getAttribute('data-testid') || '';
-      if (STOP_IDS.has(testId) || STOP_LABEL.test(label)) return 'stop';
-      if (SEND_IDS.has(testId) || SEND_LABEL.test(label)) return 'send';
+      let kind=null;
+      if (STOP_IDS.has(testId) || STOP_LABEL.test(label)) kind='stop';
+      else if (SEND_IDS.has(testId) || SEND_LABEL.test(label)) kind='send';
       // A voice test id alone is not enough: a microphone/dictation action can
       // remain present during generation. Require the explicit voice-mode name.
-      if (VOICE_LABEL.test(label) && !button.disabled && button.getAttribute('aria-disabled') !== 'true') return 'voice';
-      return null;
+      else if (VOICE_LABEL.test(label) && !button.disabled && button.getAttribute('aria-disabled') !== 'true') kind='voice';
+      // Geometry/visibility can flush layout. Test only genuine signal candidates;
+      // retain the identical strict visibility requirement for all accepted kinds.
+      return kind&&visible(button)?kind:null;
     }
     function buttonKey(button, kind) {
       return [kind, button.getAttribute('data-testid') || '', normalize(button.getAttribute('aria-label') || button.getAttribute('title') || button.textContent), Boolean(button.disabled), button.getAttribute('aria-disabled') || ''].join('|');
@@ -823,15 +826,20 @@
       } catch (_) { resetContinuity('probe-error', false); return diagnostics(); }
     }
     function noteSubmit(event) {
+      // Ordinary keys and IME composition are not submit evidence. Return before
+      // DOM traversal, route normalization or button inspection.
+      if(event?.type==='keydown'&&(event.key!=='Enter'||event.shiftKey||event.ctrlKey||
+        event.metaKey||event.altKey||event.isComposing||event.keyCode===229))return;
       if (disposed || document.hidden || !event || !composer?.isConnected || !editor?.isConnected) return;
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       if (!target || !composer.contains(target) || normalize(currentId()).toLowerCase() !== chat) return;
       const button = target.closest('button');
-      if (event.type === 'click' && button && buttonKind(button) === 'stop') {
+      const clickKind=event.type==='click'&&button?buttonKind(button):null;
+      if (clickKind === 'stop') {
         manuallyStopped = true; hint = null; cancelCandidate('manual-stop-not-success'); return;
       }
       let accepted = false;
-      if (event.type === 'click' && button && buttonKind(button) === 'send')
+      if (clickKind === 'send')
         accepted = !button.disabled && button.getAttribute('aria-disabled') !== 'true';
       if (event.type === 'submit' && event.target === composer) {
         const sender = event.submitter;
