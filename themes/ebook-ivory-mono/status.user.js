@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Status & Command Center
 // @namespace    jaroo-company.local
-// @version      6.9.19
+// @version      6.9.20
 // @description  E-book RUN/DONE and ALL/ONLY; first-paint quiet controls, verified native-state detection and cross-tab synchronization.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -15,7 +15,7 @@
   const RUNTIME = '__jarooCommandCenterRuntimeV4';
   window[RUNTIME]?.dispose?.();
   window.__jarooNativeCapture?.stop?.();
-  const VERSION = '6.9.19';
+  const VERSION = '6.9.20';
   const HOVER_MS = 400;
   const ROOTS = '#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"]';
   const ARCHIVE = '[data-sidebar-archive-chatgpt-id]';
@@ -1518,7 +1518,29 @@
     setAttr(document.documentElement, 'data-jaroo-status-hidden', hidden);
     if (dock) setAttr(dock, 'data-paused', hidden);
   }
-  function refresh() {
+
+  // Local, explicit diagnostics only; no content, IDs, network or background collector.
+  let perfSample=null;
+  function beginPerformanceSample(){
+    if(disposed)return false;
+    perfSample={at:performance.now(),passes:Object.create(null)};
+    return true;
+  }
+  function addPerformanceSample(key,ms){
+    if(!perfSample)return;
+    const item=perfSample.passes[key]||(perfSample.passes[key]={runs:0,totalMs:0,peakMs:0});
+    item.runs++;item.totalMs+=ms;item.peakMs=Math.max(item.peakMs,ms);
+  }
+  function endPerformanceSample(){
+    const current=perfSample;perfSample=null;
+    return current?{durationMs:Math.round(performance.now()-current.at),passes:current.passes}:null;
+  }
+  function refresh(){
+    if(!perfSample)return refreshCore();
+    const at=performance.now();
+    try{return refreshCore();}finally{addPerformanceSample('refresh',performance.now()-at);}
+  }
+  function refreshCore() {
     if (disposed) return;
     try {
       syncSignals();
@@ -1658,7 +1680,7 @@
   }
   function dispose() {
     if (disposed) return;
-    disposed = true;
+    disposed = true;perfSample=null;
     observer.disconnect(); probeObserver.disconnect(); resizeObserver?.disconnect();
     composerProbe.dispose(); statusBus.dispose();
     clearTimeout(scheduled); clearTimeout(hoverTimer); clearTimeout(discoveryTimer);
@@ -1695,7 +1717,7 @@
   document.addEventListener('submit', submitHandler, true); document.addEventListener('keydown', submitHandler, true);
   document.addEventListener('mouseover', hoverIn, true); document.addEventListener('mouseout', hoverOut, true);
   document.addEventListener('focusin', hoverIn, true); document.addEventListener('focusout', hoverOut, true);
-  window[RUNTIME] = { version: VERSION, dispose, diagnostics: () => ({
+  window[RUNTIME] = { version: VERSION, dispose,beginPerformanceSample,endPerformanceSample, diagnostics: () => ({
     version: VERSION, mode: 'observed-ui-with-tab-sync', current: idFromPath(),
     cssVersion: getComputedStyle(document.documentElement).getPropertyValue('--jaroo-status-css-version').trim().replace(/["']/g, ''),
     rows: rows().length, working: validRecords().filter(item => item.status === 'working').length,
