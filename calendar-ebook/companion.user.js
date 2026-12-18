@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.6.0
+// @version      0.6.1
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.6.0 · 2026-12-19
+ * Jaroo Calendar E-Book v0.6.1 · 2026-12-19
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -256,7 +256,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.6.0';
+  const VERSION = '0.6.1';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -274,8 +274,8 @@
   // v0.6: only fixed, non-content display preferences may persist. Never save
   // records, calendar/account identifiers, project names or search text.
   const PREF_KEY='jaroo.calendar.ebook.display.v1';
-  const PREF_DEFAULT=Object.freeze({font:'auto',grid:55,contrast:'normal',today:true,week:true,past:false,edges:true,urgent:true,density:true});
-  const PREF_ENUM={font:['small','auto','large','xlarge'],contrast:['soft','normal','strong']};
+  const PREF_DEFAULT=Object.freeze({font:'auto',grid:55,contrast:'normal',kind:'label',today:true,week:true,past:false,edges:true,urgent:true,density:true});
+  const PREF_ENUM={font:['small','auto','large','xlarge'],contrast:['soft','normal','strong'],kind:['brush','icon','label','label-only']};
   function normalizePreferences(value){
     const v=value&&typeof value==='object'?value:{},out={...PREF_DEFAULT};
     for(const k of Object.keys(PREF_ENUM))if(PREF_ENUM[k].includes(v[k]))out[k]=v[k];
@@ -284,7 +284,7 @@
     return out;
   }
   function loadPreferences(){try{return normalizePreferences(JSON.parse(localStorage.getItem(PREF_KEY)));}catch(_){return {...PREF_DEFAULT};}}
-  let displayPrefs=loadPreferences(), projectFocus='',findQuery='',searchFrame=0,searchComposing=false;
+  let displayPrefs=loadPreferences(), projectFocus='',categoryFocus='',findQuery='',searchFrame=0,searchComposing=false;
   let currentCounts=new Map(),panelRevision=0,projectOptionsSignature='',projectOptionsRevision='',listLimit=80,recordsSignatureRevision=-1,recordsSignature='';
   const prefRoot=document.documentElement, prefOriginal=new Map();
   function prefAttribute(key,value){
@@ -294,7 +294,7 @@
   }
   function applyPreferences(){
     for(const [k,v] of Object.entries(displayPrefs))prefAttribute(k,v);
-    prefAttribute('focus',Boolean(projectFocus));
+    prefAttribute('focus',Boolean(projectFocus||categoryFocus));
   }
   function persistPreferences(){try{localStorage.setItem(PREF_KEY,JSON.stringify(displayPrefs));return true;}catch(_){return false;}}
   function updatePreferences(patch){
@@ -302,10 +302,10 @@
     applyPreferences();const stored=persistPreferences();
     // A font-size change can alter native row geometry; only this setting
     // requires an immediate full pass. Other controls are paint-only.
-    if(prev.font!==displayPrefs.font)scheduleScan({immediate:true});
+    if(prev.font!==displayPrefs.font||prev.kind!==displayPrefs.kind){uiSignature='';scheduleScan({immediate:true});renderUI();}
     else if(prev.contrast!==displayPrefs.contrast){uiSignature='';scheduleScan({immediate:true,layout:false});}
     if(!stored)announce('이 브라우저에서 설정 저장이 차단되어 현재 탭에만 적용했어.');
-    syncPreferenceUI();
+    syncPreferenceUI();syncCategoryUI();
   }
   applyPreferences();
   const NON_PROJECT=new Set(['회의','협의','제작','관리','작업','기획','검토','실행','연락','출장','외근','개인','휴가',
@@ -318,18 +318,57 @@
       .filter(t=>t&&!NON_PROJECT.has(t)&&!Model.tags('['+t+']').deadline))];
   }
   function matchesProject(record,focus=projectFocus){return !focus||(record.projects||projectTags(record.title)).includes(focus);}
+  function categoryKey(value){return typeof value==='string'&&Object.hasOwn(Model.CATEGORIES,value)?value:'';}
+  function matchesCategory(record,focus=categoryFocus){return !focus||Boolean(record.titleConfidence&&record.semantic?.category===focus);}
+  function matchesFocus(record,project=projectFocus,category=categoryFocus){return matchesProject(record,project)&&matchesCategory(record,category);}
+  function syncCategoryUI(){
+    const control=shadow?.getElementById('jaroo-cal-category-focus');
+    if(control){control.value=categoryFocus;control.disabled=!enabled||!semanticEnabled;}
+    hdrLegendController.selection();
+  }
+  function setCategoryFocus(value,{toggle=false}={}){
+    const next=enabled&&semanticEnabled?categoryKey(value):'';
+    const chosen=toggle&&next===categoryFocus?'':next;
+    if(chosen===categoryFocus)return;
+    categoryFocus=chosen;listLimit=80;
+    if(chosen&&panelFilter==='today')panelFilter='all';
+    prefAttribute('focus',Boolean(projectFocus||categoryFocus));
+    // Keep scan coalescing; a focus action is not a structural DOM mutation.
+    uiSignature='';summarySignature='';scheduleScan({immediate:true,layout:false});
+    syncCategoryUI();renderUI();
+    announce(chosen?Model.CATEGORIES[chosen].label+' 일정에 집중해. 다시 선택하면 해제돼.':'유형 집중을 해제했어.');
+  }
+  // A single verified text leaf receives an optional CSS-only prefix. No
+  // inserted events, title edits, extra listeners, or authored tag removal.
+  const kindLeafCache=new WeakMap();
+  function categoryLeaf(record){
+    const root=record.node;
+    for(const leaf of record.titleNodes){
+      if(leaf===root||!root.contains(leaf)||leaf.childElementCount||!leaf.matches('span,div')||
+        leaf.matches('button,a,input,[role="button"],[role="checkbox"],[contenteditable="true"],[aria-hidden="true"]')||
+        leaf.closest('svg,[role="checkbox"]')||!text(leaf.textContent)||isStandaloneEventTime(leaf.textContent))continue;
+      const signature=leaf.getAttribute('class')||'',prior=kindLeafCache.get(leaf);
+      if(prior?.signature===signature){if(prior.safe)return leaf;continue;}
+      // If already decorated, do not mistake our generated prefix for a
+      // native pseudo-element. New candidate nodes are probed once.
+      const before=getComputedStyle(leaf,'::before').content;
+      const safe=(!before||before==='none'||before==='normal'||before==='""'||leaf.hasAttribute('data-jaroo-cal-kind'));
+      kindLeafCache.set(leaf,{signature,safe});if(safe)return leaf;
+    }
+    return null;
+  }
   function endedBefore(record,day){return Boolean(record.date&&(record.isRange?record.endDate:record.date)<day);}
   function isOpenDeadline(record,day){
     return Boolean(record.titleConfidence&&record.deadline&&record.date&&!record.isRange&&record.date>=day&&
       !record.semantic?.status&&!record.nativeDone);
   }
-  function collectDayCounts(items,days,focus=''){
+  function collectDayCounts(items,days,focus='',category=''){
     // Lower bound only: count one visible occurrence per verified date;
     // never count unknown dates or infer hidden More-popup items.
     const counts=new Map([...days].map(date=>[date,0]));
     const dates=[...counts.keys()].sort();
     for(const r of items){
-      if(!r.date||!matchesProject(r,focus))continue;
+      if(!r.date||!matchesFocus(r,focus,category))continue;
       if(!r.isRange){if(counts.has(r.date))counts.set(r.date,counts.get(r.date)+1);continue;}
       if(!r.endDate||r.endDate<r.date)continue;
       for(const date of dates)if(date>=r.date&&date<=r.endDate)counts.set(date,counts.get(date)+1);
@@ -742,7 +781,7 @@
     record.projects=record.titleConfidence?(priorProject?.title===record.title?priorProject.tags:projectTags(record.title)):[];
     projectCache.set(node,{title:record.title,tags:record.projects});
     if(record.date&&endedBefore(record,currentDay))mark(node,'data-jaroo-cal-past');
-    if(projectFocus&&!matchesProject(record))mark(node,'data-jaroo-cal-focus-muted');
+    if((projectFocus||categoryFocus)&&!matchesFocus(record))mark(node,'data-jaroo-cal-focus-muted');
     mark(node,'data-jaroo-cal-event');
     if(done){
       mark(node,'data-jaroo-cal-completion-paint');
@@ -768,6 +807,12 @@
         for(const [element,key,value] of eventInlinePlan(record,shown))mark(element,key,value);
     }catch(_){/* Optional time paint cannot block normal event rendering. */}
     const paint = presentation.active && presentation.color && record.titleNodes.length;
+    if(paint&&presentation.category&&!presentation.status&&!done&&displayPrefs.kind!=='brush'){
+      try{
+        const leaf=categoryLeaf(record);
+        if(leaf){mark(leaf,'data-jaroo-cal-kind',presentation.category);mark(node,'data-jaroo-cal-kind-ready');}
+      }catch(_){/* Keep the original brush if a safe text leaf is unavailable. */}
+    }
     if (paint) { rememberStyle(node,presentation.color,presentation.semantic,done?'completed':presentation.status); mark(node, 'data-jaroo-cal-color'); }
     else { removeMarker(node, 'data-jaroo-cal-color'); restoreStyle(node); }
     for (const [attribute, value] of [
@@ -2183,7 +2228,7 @@
       }
       for(const record of collected)paintRecord(record,presentations.get(record));
       records=Model.deduplicate(collected);
-      currentCounts=collectDayCounts(records,coverage,projectFocus);
+      currentCounts=collectDayCounts(records,coverage,projectFocus,categoryFocus);
       if(isMonthCalendarView()&&dates.length<=192){
         const dateLabels=new Map();
         for(const info of dates)for(const label of info.labels){
@@ -2305,6 +2350,8 @@
     .tag{font-size:13px;line-height:1.45;color:#98375C;padding:1px 5px;background:#F8E1E9;border-radius:4px}
     .tag.priority{color:#303438;background:#F9EDC5}
     .tag.category{color:#535B60;background:transparent;font-weight:500;padding-inline:0}
+    .tag.category[data-kind=label]{padding:0 4px;background:color-mix(in srgb,var(--category-tone) 38%,#F5F6F6);border:1px solid #30343820;border-radius:3px}
+    .category-icon{width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-inline-end:4px;background:currentColor;mask:var(--category-icon) center / contain no-repeat}
     .event[data-status] .tag.category{background:transparent}
     .tag.state{color:var(--ink,#535B60);background:#F5F6F6}
     .pin{width:30px;min-height:30px;background:transparent;border:1px solid #C5CDD0;
@@ -2383,6 +2430,11 @@
     search.type='search';search.id='jaroo-cal-search';search.placeholder='제목, 날짜, 분류, 태그';search.maxLength=120;search.autocomplete='off';search.value=findQuery;
     searchLabel.append(search);searchLine.append(searchLabel,uiButton('action','지우기','clear-search'));controls.append(searchLine);
     const projectLabel=uiElement('label','','프로젝트 집중 · 제목 앞 [태그]'),project=uiElement('select');project.id='jaroo-cal-project';projectLabel.append(project);controls.append(projectLabel);
+    const categoryLabel=uiElement('label','','일정 유형 집중'),categorySelect=uiElement('select');categorySelect.id='jaroo-cal-category-focus';
+    for(const [key,name] of [['','전체 유형'],...Object.entries(Model.CATEGORIES).map(([key,value])=>[key,value.label])]){
+      const option=uiElement('option','',name);option.value=key;categorySelect.append(option);
+    }
+    categorySelect.value=categoryFocus;categoryLabel.append(categorySelect);controls.append(categoryLabel);
     const summary=uiElement('details');summary.id='jaroo-cal-summary';summary.append(uiElement('summary','','업무 통계 · 날짜별 일정 수'));
     const summaryBody=uiElement('div','settings-body');summaryBody.id='jaroo-cal-summary-body';summary.append(summaryBody);
     summary.addEventListener('toggle',()=>{if(summary.open)renderSummary();});
@@ -2407,15 +2459,16 @@
     }
     prefGrid.append(selectPref('font','일정 글자 크기',[['small','작게'],['auto','기본'],['large','크게'],['xlarge','매우 크게']]),
       selectPref('contrast','일정 색상 대비',[['soft','부드럽게'],['normal','기본'],['strong','선명하게']]));
+    const categoryFormat=selectPref('kind','일정 유형 표시',[['brush','형광펜만 (기존)'],['icon','아이콘 + 형광펜'],['label','라벨 + 형광펜'],['label-only','라벨만']]);
     const gridField=uiElement('label','pref-field','모눈 배경 강도'),gridOutput=uiElement('span');gridOutput.id='jaroo-cal-grid-value';
     const gridInput=uiElement('input');gridInput.id='jaroo-cal-pref-grid';gridInput.type='range';gridInput.min='0';gridInput.max='100';gridInput.step='5';gridInput.value=String(displayPrefs.grid);gridField.append(gridOutput,gridInput);
     const displayControls=uiElement('div','settings-body');
-    displayControls.append(prefGrid,gridField,checkPref('edges','날짜 경계선 강화'),checkPref('today','오늘 영역 강조'),checkPref('week','이번 주 영역 강조'),checkPref('past','지난 일정 흐리게'),checkPref('urgent','중요·마감 일정 강조'),checkPref('density','날짜별 일정 밀도 표시'),uiButton('action','표시 기본값 복원','reset-display'));
+    displayControls.append(prefGrid,categoryFormat,gridField,checkPref('edges','날짜 경계선 강화'),checkPref('today','오늘 영역 강조'),checkPref('week','이번 주 영역 강조'),checkPref('past','지난 일정 흐리게'),checkPref('urgent','중요·마감 일정 강조'),checkPref('density','날짜별 일정 밀도 표시'),uiButton('action','표시 기본값 복원','reset-display'));
     const legend = uiElement('div','legend'); legend.setAttribute('role','list'); legend.setAttribute('aria-label','업무별 색상');
-    for (const category of Object.values(Model.CATEGORIES)) {
+    for (const [key,category] of Object.entries(Model.CATEGORIES)) {
       const row = uiElement('div','legend-item'); row.setAttribute('role','listitem');
       const swatch = uiElement('span','swatch'); swatch.style.setProperty('--swatch',category.color); swatch.setAttribute('aria-hidden','true');
-      row.append(swatch, uiElement('span','',category.label)); legend.append(row);
+      row.append(swatch,categoryIcon(key),uiElement('span','',category.label)); legend.append(row);
     }
     const actions = uiElement('div', 'actions'); actions.append(uiButton('action','화면 다시 읽기','refresh'), uiButton('action','고정 모두 해제','clear-pins'), uiButton('action','진단 보기','diagnostics'),uiButton('action','8초 성능 진단','profile'));
     const diagnostics = uiElement('div', 'diagnostics'); diagnostics.id = 'jaroo-cal-diagnostics'; diagnostics.hidden = true;
@@ -2423,16 +2476,16 @@
     area.setAttribute('aria-label', '개인정보를 제외한 진단 정보');
     diagnostics.append(area, uiButton('action','진단 복사','copy-diagnostics'));
     settingsBody.append(check, semanticCheck, displayControls, legend,
-      uiElement('div','small','제목 단어로 색을 분류해. 제목 맨 앞의 [회의]·[제작]·[기획]·[실행]·[출장]·[개인] 표기가 우선이야. 애매한 일정은 기존 색 계열을 유지해.'),
+      uiElement('div','small','유형 표시 형식을 바꾸거나 상단 범례를 눌러 유형에 집중할 수 있어. 다시 누르면 해제돼. 제목 단어로 색을 분류해. 제목 맨 앞의 [회의]·[제작]·[기획]·[실행]·[출장]·[개인] 표기가 우선이야. 애매한 일정은 기존 색 계열을 유지해.'),
       uiElement('div','small','[중요]·[최우선]·[마감]은 제목의 태그와 요약 패널에서 확인해. [완료]는 제목 어디에 있든 연한 회색 취소선으로 표시해. [취소]·[중단]은 기존 앞부분 태그 규칙을 유지해. 실제 할 일의 완료 상태를 바꾸지는 않아.'),
-      actions, uiElement('div','small','글자·색·격자·강조 설정만 브라우저에 저장돼. 테마/업무색 토글, 검색·프로젝트·고정은 현재 탭에만 유지돼. 일정 데이터는 저장하지 않아. 마감 D-day는 확인된 단일 날짜 기준이야.'), diagnostics);
+      actions, uiElement('div','small','글자·색·격자·강조 설정만 브라우저에 저장돼. 테마/업무색 토글, 검색·프로젝트·유형 집중·고정은 현재 탭에만 유지돼. 일정 데이터는 저장하지 않아. 마감 D-day는 확인된 단일 날짜 기준이야.'), diagnostics);
     settings.append(settingsBody); panel.append(head, filters, controls, scopeNote, status, pinned, separator, list, summary, settings);
     const launch = uiButton('launch', '', 'toggle'); launch.id = 'jaroo-cal-launch'; launch.setAttribute('aria-controls', panel.id);
     launch.setAttribute('aria-expanded', String(panelOpen)); launch.append(uiElement('span','launch-dot'),uiElement('span','','오늘·다음'));
     const live = uiElement('div','sr'); live.id = 'jaroo-cal-announcement'; live.setAttribute('aria-live','polite'); live.setAttribute('aria-atomic','true');
     wrap.append(panel, launch, live); shadow.append(style, wrap); (document.body || document.documentElement).append(host);
     shadow.addEventListener('click', uiClick);
-    syncPreferenceUI();
+    syncPreferenceUI();syncCategoryUI();
     shadow.addEventListener('compositionstart',e=>{if(e.target===search)searchComposing=true;});
     shadow.addEventListener('compositionend',e=>{if(e.target===search){searchComposing=false;queueSearch(search.value);}});
     shadow.addEventListener('input',e=>{
@@ -2441,21 +2494,22 @@
     });
     shadow.addEventListener('change', event => {
       if (disposed) return;
-      if(event.target===project){projectFocus=project.value;listLimit=80;prefAttribute('focus',Boolean(projectFocus));uiSignature='';scheduleScan({immediate:true,layout:false});renderUI();return;}
+      if(event.target===categorySelect){setCategoryFocus(categorySelect.value);return;}
+      if(event.target===project){projectFocus=project.value;listLimit=80;prefAttribute('focus',Boolean(projectFocus||categoryFocus));uiSignature='';scheduleScan({immediate:true,layout:false});renderUI();return;}
       if(event.target.id.startsWith('jaroo-cal-pref-')){
         const key=event.target.id.slice('jaroo-cal-pref-'.length);
         if(Object.hasOwn(PREF_DEFAULT,key)){const value=event.target.type==='checkbox'?event.target.checked:key==='grid'?Number(event.target.value):event.target.value;updatePreferences({[key]:value});}
         return;
       }
       if (event.target.id === 'jaroo-cal-semantic-enabled') {
-        semanticEnabled=event.target.checked;syncFastPaint(dirty);
+        semanticEnabled=event.target.checked;if(!semanticEnabled)setCategoryFocus('');syncCategoryUI();syncFastPaint(dirty);
         syncHeaderLegend(enabled && semanticEnabled && !document.hidden);
         dirty = true; uiSignature = ''; scheduleScan({immediate:true}); renderUI();
         announce(semanticEnabled ? 'GPT 업무 색상을 켰어.' : '일정의 기본 색으로 돌아갔어.');
         return;
       }
       if (event.target.id !== 'jaroo-cal-enabled') return;
-      enabled=event.target.checked;syncFastPaint(dirty);
+      enabled=event.target.checked;if(!enabled)setCategoryFocus('');syncCategoryUI();syncFastPaint(dirty);
       if (enabled) document.documentElement.setAttribute('data-jaroo-calendar-theme', 'ebook');
       else {document.documentElement.setAttribute('data-jaroo-calendar-theme','off');firstPaint.dispose();}
       syncHeaderLegend(enabled && semanticEnabled && !document.hidden);
@@ -2490,8 +2544,8 @@
   let summarySignature='';
   function renderSummary(){
     if(!panelOpen||!shadow.getElementById('jaroo-cal-summary').open)return;
-    const signature=[panelRevision,projectFocus,dirty].join('|');if(signature===summarySignature)return;summarySignature=signature;
-    const body=shadow.getElementById('jaroo-cal-summary-body'),items=records.filter(r=>matchesProject(r));
+    const signature=[panelRevision,projectFocus,categoryFocus,dirty].join('|');if(signature===summarySignature)return;summarySignature=signature;
+    const body=shadow.getElementById('jaroo-cal-summary-body'),items=records.filter(r=>matchesFocus(r));
     body.replaceChildren();const counts=Object.fromEntries([...Object.keys(Model.CATEGORIES),'native'].map(k=>[k,0]));
     let complete=0,due=0;
     for(const r of items){counts[r.semantic?.category||'native']++;if(r.nativeDone||r.semantic?.status==='completed')complete++;if(isOpenDeadline(r,currentDay))due++;}
@@ -2501,7 +2555,7 @@
     }
     body.append(cards,uiElement('div','small','현재 화면에서 읽힌 일정 기준. 숨겨진 일정·화면 밖 일정은 포함하지 않으며, 일정 수는 업무 시간이나 실제 부하가 아니야.'));
     if(!isMonthCalendarView()||coverage.size<28||coverage.size>60)return;
-    const countByDay=currentCounts,chart=uiElement('div','density-list');
+    const countByDay=collectDayCounts(items,coverage),chart=uiElement('div','density-list');
     const covered=[...coverage].sort(),span=Model.dayDiff(covered[0],covered[covered.length-1]);
     if(span<0||span>59)return;
     const days=Array.from({length:span+1},(_,i)=>Model.addDays(covered[0],i)),before=(new Date(days[0]+'T00:00:00Z').getUTCDay()+6)%7;
@@ -2603,7 +2657,7 @@
     const item = uiElement('div','event'), presentation = eventPresentation(record);
     if (presentation.color) item.style.setProperty('--accent', presentation.color);
     if (presentation.semantic) { item.dataset.semantic = 'true'; item.style.setProperty('--ink', presentation.ink);
-      if(presentation.color&&!presentation.status)item.style.setProperty('--event-title-brush',brushImage(presentation.color,displayPrefs.contrast==='soft'?.35:displayPrefs.contrast==='strong'?.64:.48)); }
+      if(presentation.color&&!presentation.status&&!(presentation.category&&displayPrefs.kind==='label-only'))item.style.setProperty('--event-title-brush',brushImage(presentation.color,displayPrefs.contrast==='soft'?.35:displayPrefs.contrast==='strong'?.64:.48)); }
     if (presentation.status) item.dataset.status = presentation.status;
     const content = uiElement('div');
     const due=panelFilter==='due'&&isOpenDeadline(record,currentDay);
@@ -2611,6 +2665,10 @@
       const tags = uiElement('div','event-tags');
       if (presentation.category) {
         const category = uiElement('span','tag category',presentation.label);
+        if(displayPrefs.kind==='icon'){category.textContent='';category.append(categoryIcon(presentation.category),document.createTextNode(presentation.label));}
+        if(displayPrefs.kind==='label'||displayPrefs.kind==='label-only'){
+          category.dataset.kind='label';category.style.setProperty('--category-tone',Model.CATEGORIES[presentation.category].color);
+        }
         category.title = presentation.source === 'keyword' ? '제목 단어로 자동 분류' : '제목 앞 분류 표기 기준'; tags.append(category);
       }
       if (presentation.status) {
@@ -2668,7 +2726,7 @@
     const cssVersion=css.getPropertyValue('--jaroo-cal-style-version').trim();
     refreshProjectOptions();renderSummary();
     if(recordsSignatureRevision!==panelRevision){recordsSignatureRevision=panelRevision;recordsSignature=JSON.stringify(records.map(r=>[r.key,r.date,r.endDate,r.isRange,r.title,r.nativeColor,r.deadline,r.priority,r.semantic,r.nativeDone]));}
-    const signature = JSON.stringify([panelFilter,listLimit,projectFocus,findQuery,currentDay,dirty,enabled,semanticEnabled,displayPrefs.contrast,cssApplied,cssVersion,lastError,stats.truncated,
+    const signature = JSON.stringify([panelFilter,listLimit,projectFocus,categoryFocus,findQuery,currentDay,dirty,enabled,semanticEnabled,displayPrefs.contrast,displayPrefs.kind,cssApplied,cssVersion,lastError,stats.truncated,
       [...coverage].sort(),[...pins],recordsSignature]);
     if (signature === uiSignature) return; uiSignature = signature;
     const active = shadow.activeElement;
@@ -2683,19 +2741,20 @@
     const {todayItems,nextItems,todayKnown,coveredDays}=summarizeWindow(records,coverage,currentDay,CONFIG.futureDays);
     // The deduplicated records are already sorted by date and title.
     const baseItems=panelFilter==='today'?todayItems:panelFilter==='next'?nextItems:panelFilter==='due'?records.filter(r=>isOpenDeadline(r,currentDay)):records;
-    const items=baseItems.filter(r=>matchesProject(r)&&searchMatches(r,findQuery));
+    const items=baseItems.filter(r=>matchesFocus(r)&&searchMatches(r,findQuery));
     const undated=stats.undatedRecords??records.filter(record=>!record.date).length;
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.6.0') { notes.push('E-Book v0.6.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.6.1') { notes.push('E-Book v0.6.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
     else if (panelFilter === 'next' && coveredDays < CONFIG.futureDays) notes.push(`다음 7일 중 ${coveredDays}일의 날짜를 확인했어. 화면 밖 일정은 포함하지 않아.`);
     else if (!coverage.size && !records.some(record=>record.date)) notes.push('날짜 범위를 확인하지 못했어. 날짜 미확인 항목은 화면 전체에서 볼 수 있어.');
     if(panelFilter==='due')notes.push('현재 화면의 확인된 단일 날짜 [마감] 중 오늘 이후 · 완료/취소/중단 제외. 기간·날짜 미확인 일정 제외.');
-    if(projectFocus||findQuery)notes.push('집중/검색 조건은 확인된 일정 목록에 적용돼.');
+    if(categoryFocus)notes.push(Model.CATEGORIES[categoryFocus].label+' 유형 집중 중 · 상단 범례 또는 유형 선택에서 해제.');
+    if(projectFocus||categoryFocus||findQuery)notes.push('집중/검색 조건은 확인된 일정 목록에 적용돼.');
     if (undated && panelFilter !== 'all') notes.push(`날짜 미확인 ${undated}개는 이 필터에서 제외돼.`);
     if (stats.truncated) notes.push(`표시 요소가 많아 최대 ${CONFIG.maxEvents}개까지만 읽었어.`);
     status.textContent = notes.join(' '); status.hidden = !notes.length;
@@ -2763,6 +2822,10 @@
     return 'hidden';
   }
 
+  const CATEGORY_ICONS=Object.freeze({"meeting":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%204h16v11H9l-5%204z%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2011h5%22%2F%3E%3C%2Fsvg%3E\")","manage":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2216%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%208h8M8%2012h8M8%2016h5%22%2F%3E%3C%2Fsvg%3E\")","plan":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2210.5%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22m15%2015%205%205%22%2F%3E%3C%2Fsvg%3E\")","action":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m13%202-9%2012h7l-1%208%2010-12h-7z%22%2F%3E%3C%2Fsvg%3E\")","travel":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2213%22%20rx%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M8%207V4h8v3M8%207v13M16%207v13%22%2F%3E%3C%2Fsvg%3E\")","personal":"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%227%22%20r%3D%223.5%22%2F%3E%3Cpath%20d%3D%22M4%2021v-2a8%208%200%200%201%2016%200v2%22%2F%3E%3C%2Fsvg%3E\")"});
+  function categoryIcon(key){
+    const icon=uiElement('span','category-icon');icon.setAttribute('aria-hidden','true');icon.style.setProperty('--category-icon',CATEGORY_ICONS[key]);return icon;
+  }
   const hdrLegendController = (() => {
     const hdrId = 'jaroo-calendar-header-legend-v1';
     const hdrControls = 'button,[role="button"],a[href],input,select,textarea,[role="combobox"],[role="searchbox"],[contenteditable="true"],[tabindex]';
@@ -2847,19 +2910,22 @@
       const hdrListValue = hdrNode('ul', hdrShort ? 'row short' : 'row');
       hdrListValue.setAttribute('aria-label', '업무 색상 범례');
       for (const [hdrKey, hdrCategory] of Object.entries(Model.CATEGORIES)) {
-        const hdrItem = hdrNode('li', 'item');
+        const hdrEntry = hdrNode('li');
+        const hdrItem = hdrNode('button', 'item'); hdrItem.type='button';
         hdrItem.style.setProperty('--tone', hdrCategory.color);
         hdrItem.setAttribute('aria-label', hdrCategory.label);
-        hdrItem.title = hdrCategory.label;
+        hdrItem.title = hdrCategory.label+' · 클릭하면 집중 / 다시 클릭하면 해제';
+        hdrItem.setAttribute('aria-pressed',String(categoryFocus===hdrKey));
+        hdrItem.addEventListener('click',()=>{setCategoryFocus(hdrKey,{toggle:true});if(hdrPopupOpen)hdrClosePopup(true);});
         const hdrSwatch = hdrNode('span', 'swatch'); hdrSwatch.setAttribute('aria-hidden', 'true');
-        hdrItem.append(hdrSwatch, hdrNode('span', '', hdrShort ? hdrCategory.label.split('·')[0] : hdrCategory.label));
-        hdrItem.dataset.category = hdrKey; hdrListValue.append(hdrItem);
+        hdrItem.append(hdrSwatch, categoryIcon(hdrKey), hdrNode('span', '', hdrShort ? hdrCategory.label.split('·')[0] : hdrCategory.label));
+        hdrItem.dataset.category = hdrKey; hdrEntry.append(hdrItem);hdrListValue.append(hdrEntry);
       }
       return hdrListValue;
     }
     function hdrEnsureHost() {
       if (hdrHost?.isConnected) return;
-      hdrHost = hdrNode('div'); hdrHost.id = hdrId; hdrHost.hidden = true;
+      hdrHost = hdrNode('div'); hdrHost.id = hdrId; hdrHost.hidden = true;hdrHost.dataset.kind=displayPrefs.kind;
       hdrShadow = hdrHost.attachShadow({ mode: 'open' });
       const hdrStyle = hdrNode('style');
       hdrStyle.textContent = `
@@ -2869,9 +2935,16 @@
         :host([hidden]),[hidden]{display:none!important}*{box-sizing:border-box}
         .row{display:flex;align-items:center;gap:12px;list-style:none;padding:0;margin:0;
           height:32px;white-space:nowrap;width:max-content}.row.short{gap:10px}
-        .item{display:inline-flex;align-items:center;gap:6px;color:#292D30}
+        .item{display:inline-flex;align-items:center;gap:6px;color:#292D30;border:0;background:transparent;padding:4px 0;border-radius:3px;white-space:nowrap}
+        .item:hover{box-shadow:inset 0 -1px #737D83}
+        .item[aria-pressed=true]{box-shadow:inset 0 -2px #303438;font-weight:650}
+        .item[aria-pressed=true] .swatch{outline:1px solid #303438;outline-offset:2px}
+        .category-icon{display:none;width:12px;height:12px;background:currentColor;mask:var(--category-icon) center / contain no-repeat;flex:none}
+        :host([data-kind=icon]) .category-icon{display:inline-block}
+        :host([data-kind=icon]) .swatch{display:none}
         .swatch{width:8px;height:8px;border-radius:50%;background:var(--tone);border:0;box-shadow:none;flex:none}
         button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
+        .trigger[aria-pressed=true]{box-shadow:inset 0 -2px #303438;font-weight:650}
         .trigger{height:32px;white-space:nowrap;padding:4px 10px;background:transparent;
           border:1px solid #303438;border-radius:5px}
         button:focus-visible{outline:2px solid #517E89;outline-offset:2px}
@@ -2888,15 +2961,15 @@
       const hdrShort = hdrList(true); hdrShort.id = 'hdr-short'; hdrShort.hidden = true;
       const hdrTrigger = hdrNode('button', 'trigger', '색상 범례'); hdrTrigger.id = 'hdr-trigger'; hdrTrigger.type = 'button';
       hdrTrigger.hidden = true; hdrTrigger.setAttribute('aria-expanded', 'false'); hdrTrigger.setAttribute('aria-controls', 'hdr-popup');
-      hdrTrigger.setAttribute('aria-label', '업무 색상 범례 펼치기');
+      hdrTrigger.setAttribute('aria-label', '업무 색상 범례 및 유형 집중 펼치기');
       const hdrPopup = hdrNode('section', 'popup'); hdrPopup.id = 'hdr-popup'; hdrPopup.hidden = true;
       hdrPopup.setAttribute('role', 'region'); hdrPopup.setAttribute('aria-label', '업무 색상 범례');
       const hdrPopupHead = hdrNode('div', 'popup-head'), hdrClose = hdrNode('button', 'close', '닫기'); hdrClose.type = 'button';
       hdrClose.setAttribute('aria-label', '업무 색상 범례 닫기'); hdrClose.addEventListener('click', () => hdrClosePopup(true));
-      hdrPopupHead.append(hdrNode('div', 'popup-title', '제목 기준 업무 색상'), hdrClose);
+      hdrPopupHead.append(hdrNode('div', 'popup-title', '유형 선택 · 다시 선택하면 해제'), hdrClose);
       hdrPopup.append(hdrPopupHead, hdrList());
       hdrShadow.append(hdrStyle, hdrFull, hdrShort, hdrTrigger, hdrPopup);
-      (document.body || document.documentElement).append(hdrHost);
+      (document.body || document.documentElement).append(hdrHost);hdrSelection();
       hdrTrigger.addEventListener('click', () => {
         if (hdrPopupOpen) { hdrClosePopup(); return; }
         if (!hdrGap || hdrMode !== 'compact') return;
@@ -3022,6 +3095,16 @@
         clearTimeout(hdrPending); hdrPending = 0; hdrUpdateSafe(); return hdrState();
       } catch (_) { hdrHide('layout-error'); return hdrState(); }
     }
+    function hdrSelection(){
+      if(!hdrShadow)return;
+      if(hdrHost.dataset.kind!==displayPrefs.kind){hdrHost.dataset.kind=displayPrefs.kind;hdrQueue();}
+      for(const item of hdrShadow.querySelectorAll('[data-category]')){
+        const pressed=String(item.dataset.category===categoryFocus);
+        if(item.getAttribute('aria-pressed')!==pressed)item.setAttribute('aria-pressed',pressed);
+      }
+      const trigger=hdrShadow.getElementById('hdr-trigger');
+      if(trigger){trigger.setAttribute('aria-pressed',String(Boolean(categoryFocus)));trigger.title=categoryFocus?Model.CATEGORIES[categoryFocus].label+' 집중 중':'업무 유형 집중';}
+    }
     function hdrDispose() {
       if (hdrDisposed) return;
       hdrDisposed = true; hdrActive = false; clearTimeout(hdrPending); hdrPending = 0;
@@ -3030,7 +3113,7 @@
       hdrHost?.remove(); hdrHost = null; hdrShadow = null; hdrHeader = null; hdrAnchor = null;
       hdrMode = 'hidden'; hdrReason = 'disposed';
     }
-    return { sync: hdrSync, dispose: hdrDispose, state: hdrState };
+    return { sync: hdrSync, dispose: hdrDispose, state: hdrState, selection: hdrSelection };
   })();
   function syncHeaderLegend(hdrEnabled = enabled && semanticEnabled) { return hdrLegendController.sync(hdrEnabled); }
   function disposeHeaderLegend() { hdrLegendController.dispose(); }
@@ -3123,7 +3206,7 @@
     const nextScope = accountScope(), nextRoute = location.pathname + location.search;
     const nextDay = Model.today(CONFIG.timeZone);
     const changed = nextRoute !== route || nextScope !== scope || nextDay !== currentDay;
-    if (nextScope !== scope) { if(searchFrame)cancelAnimationFrame(searchFrame);searchFrame=0;listLimit=80;pins.clear(); records = []; coverage.clear(); currentCounts.clear(); stats = {}; projectFocus='';findQuery='';searchComposing=false;applyPreferences();if(shadow){shadow.getElementById('jaroo-cal-search').value='';}projectOptionsSignature='';panelRevision++; }
+    if (nextScope !== scope) { if(searchFrame)cancelAnimationFrame(searchFrame);searchFrame=0;listLimit=80;pins.clear(); records = []; coverage.clear(); currentCounts.clear(); stats = {}; projectFocus='';categoryFocus='';findQuery='';searchComposing=false;applyPreferences();if(shadow){shadow.getElementById('jaroo-cal-search').value='';}projectOptionsSignature='';panelRevision++;syncCategoryUI(); }
     if (changed) {
       selectedDay=null;layoutDirty=true;layoutSnapshot=null;
       route=nextRoute;scope=nextScope;currentDay=nextDay;
@@ -3290,7 +3373,7 @@
     if(originalFastPaint===null)document.documentElement.removeAttribute('data-jaroo-cal-fast-paint');
     else document.documentElement.setAttribute('data-jaroo-cal-fast-paint',originalFastPaint);
     for(const [name,value] of prefOriginal){if(value===null)prefRoot.removeAttribute(name);else prefRoot.setAttribute(name,value);}
-    host?.remove();pins.clear();records=[];roots=[];grids=[];coverage.clear();currentCounts.clear();brushCache.clear();projectFocus='';findQuery='';
+    host?.remove();pins.clear();records=[];roots=[];grids=[];coverage.clear();currentCounts.clear();brushCache.clear();projectFocus='';categoryFocus='';findQuery='';
     if (window[RUNTIME] === runtime) delete window[RUNTIME];
   }
   const runtime = Object.freeze({ version: VERSION, dispose, diagnostics: makeDiagnostics, refresh: () => scheduleScan({ immediate: true }) });
@@ -3335,8 +3418,8 @@
   });
   listen(window,'storage',event=>{
     if(event.key!==PREF_KEY)return;
-    const old=displayPrefs;displayPrefs=loadPreferences();applyPreferences();syncPreferenceUI();
-    if(old.font!==displayPrefs.font)scheduleScan({immediate:true});
+    const old=displayPrefs;displayPrefs=loadPreferences();applyPreferences();syncPreferenceUI();syncCategoryUI();
+    if(old.font!==displayPrefs.font||old.kind!==displayPrefs.kind){uiSignature='';scheduleScan({immediate:true});renderUI();}
     else if(old.contrast!==displayPrefs.contrast){uiSignature='';scheduleScan({immediate:true,layout:false});}
   });
   listen(window,'focus',()=>scheduleScan());
