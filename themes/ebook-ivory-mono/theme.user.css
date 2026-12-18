@@ -1,8 +1,8 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.7
-@description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
+@version      0.3.8
+@description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and three quiet reading-paper presets.
 @author       Jaroo Design Team
 @license      UNLICENSED
 @updateURL    https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/theme.user.css
@@ -109,7 +109,7 @@
     --link: var(--eb-ink) !important;
     --link-hover: var(--eb-secondary) !important;
     --jaroo-status-css-version: "6.9.1";
-    --ebook-theme-version: "0.3.7";
+    --ebook-theme-version: "0.3.8";
   }
 
   /* 02. LIGHT-PAPER BASE — do not modify Chrome frame or extension UIs. */
@@ -1448,7 +1448,7 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.7";
+    --ebook-theme-version:"0.3.8";
   }
   /* Preserve the existing procedural paper-grain SVG and only refine grid pitch. */
   html body :is(#thread,[data-testid="conversation-panel"],
@@ -2205,6 +2205,78 @@
   )) {
     font-size:var(--eb-code-block-reading-size)!important;
     line-height:1.55!important;
+  }
+
+
+  /* v0.3.8 — QUIET READING PAPER. Per-browser selection is owned by Indicators.
+     Warm Ivory is the CSS-only default, even before the JS initializes.
+     Do not retheme the sidebar, clock, status, cards, or code block internals. */
+  :root {
+    --eb-paper-control-display:inline-flex;
+    --eb-reading-paper:#F5F3EC;
+    --eb-reading-ink:#302E29;
+    --eb-reading-bubble:#EDEAE1;
+    --eb-reading-composer:#F8F6F0;
+    --eb-reading-veil:rgba(245,243,236,.85);
+    --eb-reading-texture:var(--eb-classic-paper-grain);
+    --eb-prompt-sent-ink:var(--eb-reading-ink)!important;
+  }
+  :root[data-ebook-reading-paper="e-ink"] {
+    --eb-reading-paper:#EEEFEA;
+    --eb-reading-ink:#2C302C;
+    --eb-reading-bubble:#E5E7E1;
+    --eb-reading-composer:#F4F5F1;
+    --eb-reading-veil:transparent;
+    --eb-reading-texture:none;
+  }
+  :root[data-ebook-reading-paper="vintage"] {
+    --eb-reading-paper:#F1EADF;
+    --eb-reading-ink:#40362C;
+    --eb-reading-bubble:#E9DFD0;
+    --eb-reading-composer:#F6F0E6;
+    --eb-reading-veil:rgba(241,234,223,.72);
+    --eb-reading-texture:var(--eb-classic-paper-grain);
+  }
+  /* A solid tint over the original static grain, never graph paper.
+     All previous notebook grid layers are replaced, not made transparent. */
+  html body :is(#thread,[data-testid="conversation-panel"],
+    [data-testid="conversation-thread"],main,[role="main"]):not(
+      :is(aside *,nav *,[role="dialog"] *,[data-testid="sidebar"] *,
+        #stage-sidebar *,#stage-slideover-sidebar *,#slate-sidebar *)
+    ) {
+    --eb-paper:var(--eb-reading-paper)!important;
+    --bg-primary:var(--eb-reading-paper)!important;
+    --main-surface-primary:var(--eb-reading-paper)!important;
+    --eb-composer-paper:var(--eb-reading-composer)!important;
+    background-color:var(--eb-reading-paper)!important;
+    background-image:linear-gradient(var(--eb-reading-veil),var(--eb-reading-veil)),
+      var(--eb-reading-texture)!important;
+    background-size:100% 100%,240px 240px!important;
+    background-repeat:no-repeat,repeat!important;
+  }
+  /* E-Ink is entirely untextured. */
+  html[data-ebook-reading-paper="e-ink"] body :is(#thread,[data-testid="conversation-panel"],
+    [data-testid="conversation-thread"],main,[role="main"]):not(
+      :is(aside *,nav *,[role="dialog"] *,[data-testid="sidebar"] *,
+        #stage-sidebar *,#stage-slideover-sidebar *,#slate-sidebar *)
+    ) {
+    background-image:none!important;
+  }
+  html body :is([data-message-author-role="assistant"],[data-message-author-role="user"]) {
+    --eb-ink:var(--eb-reading-ink)!important;
+  }
+  html body :is([data-message-author-role="user"] [data-user-message-bubble="true"],
+    [data-message-author-role="user"] .bg-user-message,[data-user-message-bubble="true"].bg-user-message) {
+    background-color:var(--eb-reading-bubble)!important;
+  }
+  /* Only reading paragraphs and list items; not tables, widgets or editors. */
+  html body [data-message-author-role="assistant"] :is(
+    .markdown p,.markdown li,.prose p,.prose li,p[data-d-text-flow]
+  ):not(:is(pre *,code *,table *,[role="table"] *,[data-d-component="table"] *,
+    [data-d-component="card"] *,[data-d-component="code-block"] *,
+    [data-testid="code-block"] *,button *,[role="button"] *,[role="toolbar"] *,
+    [contenteditable="true"] *,[data-d-component="math"] *)) {
+    line-height:1.7!important;
   }
 
 }

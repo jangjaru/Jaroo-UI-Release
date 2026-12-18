@@ -31,8 +31,8 @@ E-book is an independent, opt-in theme. Disable Dracula / Flat Neon visual style
 
 | E-book component | Version |
 |---|---|
-| [Stylus CSS](themes/ebook-ivory-mono/theme.user.css) | 0.3.7 |
-| [Indicators JS](themes/ebook-ivory-mono/indicators.user.js) | 0.3.25 |
+| [Stylus CSS](themes/ebook-ivory-mono/theme.user.css) | 0.3.8 |
+| [Indicators JS](themes/ebook-ivory-mono/indicators.user.js) | 0.3.26 |
 | [Clock JS](themes/ebook-ivory-mono/clock.user.js) | 3.11.58 |
 | [Status JS](themes/ebook-ivory-mono/status.user.js) | 6.9.18 |
 
