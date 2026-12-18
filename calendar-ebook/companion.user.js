@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.6.3
+// @version      0.6.4
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.6.3 · 2026-12-19
+ * Jaroo Calendar E-Book v0.6.4 · 2026-12-19
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -280,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.6.3';
+  const VERSION = '0.6.4';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -869,6 +869,49 @@
     });
   }
 
+  // Month-only visual disclosure of a positively identified native Task
+  // completion control. It remains in the DOM, in tab order and operable.
+  // Never treat a decorative dot or an ordinary event button as a checkbox.
+  function taskTogglePlan(record){
+    const root=record.node,owner=record.owner||root;
+    const host=owner!==root&&owner.hasAttribute('data-eventid')&&owner.contains(root)?owner:root;
+    const controls='[role="checkbox"],input[type="checkbox"],button,[role="button"]';
+    const completionLabel=v=>/^(?:(?:할\s*일|작업|태스크)\s*)?(?:완료로\s*표시(?:하기)?|완료\s*표시(?:하기|\s*취소)?|완료\s*처리(?:하기)?|완료\s*취소|미완료로\s*표시(?:하기)?|mark\s+(?:as\s+)?(?:complete|incomplete)|complete\s+task|uncomplete\s+task)(?:$|[.:：,])/iu.test(text(v));
+    const isCompletion=n=>n.matches('[role="checkbox"],input[type="checkbox"]')||
+      [n.getAttribute('aria-label'),n.getAttribute('title')].some(completionLabel);
+    const candidates=[...host.querySelectorAll(controls)].slice(0,40).filter(n=>
+      n!==root&&n!==host&&!n.contains(root)&&isCompletion(n)&&
+      (!host.hasAttribute('data-eventid')||n.closest(EVENT)===host)&&
+      !n.closest('[role="dialog"],[role="menu"],[role="listbox"],[contenteditable="true"]'));
+    // Nested native implementation details can duplicate the role/input.
+    const outer=candidates.filter(n=>!candidates.some(other=>other!==n&&other.contains(n)));
+    if(outer.length!==1)return [];
+    const control=outer[0];
+    const title=firstKindText(record);
+    if(title&&control.contains(title))return [];
+    const hr=host.getBoundingClientRect(),cr=control.getBoundingClientRect();
+    const retained=control.hasAttribute('data-jaroo-cal-task-control')&&host.hasAttribute('data-jaroo-cal-task-hover');
+    // Recheck the leading-edge geometry when the real native control is not
+    // already collapsed by our own marker; disallow broad/ambiguous controls.
+    if(!retained){
+      if(hr.width<28||hr.height<9||cr.width<2||cr.width>42||cr.height<2||cr.height>Math.max(35,hr.height+6))return [];
+      if(cr.left<hr.left-5||cr.left>hr.left+Math.min(44,hr.width*.45)||cr.top<hr.top-6||cr.bottom>hr.bottom+6)return [];
+      if(title&&title!==host&&title!==root&&!title.contains(control)&&cr.right>title.getBoundingClientRect().left+7)return [];
+    }
+    // Collapse only a single-child, noninteractive wrapper dedicated to this
+    // checkbox; never hide a title, a separate control or the event itself.
+    let slot=control;
+    for(let p=control.parentElement,d=0;p&&p!==host&&p!==root&&d<3;p=p.parentElement,d++){
+      if((title&&p.contains(title))||p.childElementCount!==1||
+        p.matches('button,a,input,[role="button"],[role="checkbox"],[role="switch"],[aria-checked],[aria-pressed],[tabindex],[aria-label],[title]')||
+        text(p.textContent)!==text(control.textContent))break;
+      const r=p.getBoundingClientRect();
+      if(!p.hasAttribute('data-jaroo-cal-task-slot')&&(r.width>44||r.height>Math.max(35,hr.height+6)))break;
+      slot=p;
+    }
+    return [[host,'data-jaroo-cal-task-hover','true'],[slot,'data-jaroo-cal-task-slot','true'],[control,'data-jaroo-cal-task-control','true']];
+  }
+
   function paintRecord(record,presentation=eventPresentation(record)) {
     const node=record.node;
     let nativeDone=false;
@@ -906,6 +949,11 @@
       if(presentation.active&&isMonthCalendarView()&&inRoots(node)&&!node.closest('[role="dialog"]'))
         for(const [element,key,value] of trailingTimePlan(record,shown))mark(element,key,value);
     }catch(_){/* Optional time paint cannot block normal event rendering. */}
+    // Do not use the legacy decorative marker: this is a functional control
+    // and keyboard users must be able to reveal it. Touch devices keep it visible.
+    if(presentation.active&&isMonthCalendarView()&&inRoots(node)&&!node.closest('[role="dialog"]')){
+      try{for(const [element,key,value] of taskTogglePlan(record))mark(element,key,value);}catch(_){/* Preserve the native control if detection fails. */}
+    }
     const paint = presentation.active && presentation.color && record.titleNodes.length;
     if(presentation.active&&presentation.category){
       try{
@@ -2851,7 +2899,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.6.3') { notes.push('E-Book v0.6.3 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.6.4') { notes.push('E-Book v0.6.4 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3456,6 +3504,7 @@
       semanticColorItems: stats.semanticItems || 0, titleKeywordCategoryItems: stats.inferredCategoryItems || 0, authoredStatusItems: stats.explicitStatusItems || 0,
       recognizedTypeBadges: enabled&&semanticEnabled?records.filter(r=>r.node?.hasAttribute('data-jaroo-cal-kind-ready')).length:0,
       neutralFallbackItems: enabled&&semanticEnabled?records.filter(r=>displayCategory(r)==='other').length:0,
+      taskHoverControls:document.querySelectorAll('[data-jaroo-cal-task-control]').length,
       cappedAt1200: Boolean(stats.truncated), morePopupColoredElements: stats.morePopupPainted || 0,
       monthViewRecognized: isMonthCalendarView(),
       monthViewRecognition: /\/month(?:\/|$)/.test(location.pathname) ? 'explicit-month' : isMonthCalendarView() ? 'default-root-month-grid' : 'not-month',
