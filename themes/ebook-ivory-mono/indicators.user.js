@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo E-book · Role Indicators & Clock Skin
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      0.3.30
+// @version      0.3.31
 // @description  E-book role markers, sidebar presentation, outline and safe composer attachment layout. No editable text mutation; Clock owns its first paint.
 // @match        https://chatgpt.com/*
 // @run-at       document-start
@@ -386,26 +386,39 @@
     for(const [el,value] of wanted)
       if(el.getAttribute(attr)!==value)el.setAttribute(attr,value);
   }
+  function numberedProjectGroup(label) {
+    const match=/^(0[0-9]|10)\.\s*\S/u.exec(normalizeLabel(label));
+    return match?'number-'+match[1]:null;
+  }
   function markProjectTitles() {
     const wanted=new Map();
     for(const row of document.querySelectorAll('[data-app-action-sidebar-project-row]')) {
-      const root=row.querySelector('[data-marquee-content="true"]');
+      const root=row.querySelector('[data-marquee-content="true"]')||
+        row.querySelector('[data-marquee-text="true"]');
       if(!root)continue;
       // The actual nested visible text leaf, not the wide row or folder icon.
-      // Exact names only: do not classify similarly named child conversations.
       const leaves=[...root.querySelectorAll('span,div,[data-d-component="text"]')].filter(el=>
         el.children.length===0&&visibleBox(el)&&
         !el.closest('svg,button,[role="button"],[data-thread-title="true"],a[href*="/c/"]')
       );
+      // Classify the whole project label first: a split "00." / "JAROO"
+      // is one marker, never a marker on each fragment or a child chat.
+      const label=normalizeLabel(root.textContent);
+      const numbered=numberedProjectGroup(label);
+      if(numbered) {
+        const target=leaves.find(el=>normalizeLabel(el.textContent)===label)||
+          (visibleBox(root)?root:null);
+        if(target)wanted.set(target,numbered);
+        continue;
+      }
+      // Preserve exact-name legacy markers for existing organization projects.
       let matched=false;
       for(const leaf of leaves) {
         const group=projectMarkerGroups.get(normalizeLabel(leaf.textContent));
         if(group){wanted.set(leaf,group);matched=true;}
       }
-      // Some native project titles are split into several text runs.
-      // The marquee container may itself be the smallest safe text box.
       if(!matched&&visibleBox(root)) {
-        const group=projectMarkerGroups.get(normalizeLabel(root.textContent));
+        const group=projectMarkerGroups.get(label);
         if(group)wanted.set(root,group);
       }
     }
