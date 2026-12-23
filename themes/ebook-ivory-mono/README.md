@@ -1,8 +1,9 @@
 # Numbered project highlighters — 2026-12-23
 
-**CSS 0.3.12 · Indicators 0.3.31** (Clock/Status unchanged)
+**CSS 0.3.13 · Indicators 0.3.31** (Clock/Status unchanged)
 
 - `00.`–`10.` prefixes now select 11 distinct pastel highlighter colors regardless of the project name. Existing Korean organization mappings and the irregular paper-marker shape are retained.
+- CSS 0.3.13: numbered-project marker opacity reduced from 81% to 50%; all other markers retain their existing opacity.
 - Only native project title labels are marked. A split title is marked once; renamed or non-numbered labels are reconciled by the existing sidebar update pass. No title changes, new observers, network requests or sorting changes.
 - Install/update both [CSS](https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/theme.user.css) and [Indicators](https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/indicators.user.js), keeping the existing extension entries, then refresh ChatGPT.
 - Verified JavaScript syntax and 64 mock-DOM/static checks (numbered titles, all legacy groups, split labels, rename cleanup, chat exclusion and 11 distinct CSS colors). Chromium launcher lacks its executable; signed-in browser rendering remains unverified.
