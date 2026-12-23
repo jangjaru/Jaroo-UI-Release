@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.12
+@version      0.3.13
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -1725,6 +1725,11 @@
     opacity:.81!important;
     clip-path:polygon(0% 19%,8% 9%,26% 12%,43% 5%,65% 10%,84% 4%,98% 13%,100% 31%,98% 44%,100% 63%,97% 84%,79% 93%,57% 90%,35% 97%,15% 91%,1% 100%,2% 72%,0% 51%,2% 34%)!important;
     transform:rotate(-.45deg)!important;
+  }
+
+  /* Numbered project markers only: lighter pastel ink. */
+  html body [data-app-action-sidebar-project-row] [data-ebook-project-marker^="number-"]::after {
+    opacity:.50!important;
   }
 
 
