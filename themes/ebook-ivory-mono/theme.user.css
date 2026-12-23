@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.13
+@version      0.3.14
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -1388,7 +1388,7 @@
     right:1px!important;
     top:1px!important;
     bottom:1px!important;
-    background:rgba(242,205,94,.88)!important;
+    background:rgba(242,205,94,.45)!important;
     clip-path:polygon(0% 17%,18% 11%,42% 9%,73% 14%,98% 7%,100% 84%,84% 91%,61% 96%,28% 92%,0% 100%)!important;
     transform:rotate(-1deg)!important;
   }
@@ -1397,7 +1397,7 @@
     right:0!important;
     top:4px!important;
     bottom:0!important;
-    background:rgba(230,187,70,.18)!important;
+    background:rgba(230,187,70,.09)!important;
     clip-path:polygon(1% 28%,41% 18%,79% 22%,100% 4%,99% 95%,64% 87%,29% 100%,0 86%)!important;
     transform:rotate(.7deg)!important;
   }
@@ -1448,7 +1448,7 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.11";
+    --ebook-theme-version:"0.3.14";
   }
   /* Preserve the existing procedural paper-grain SVG and only refine grid pitch. */
   html body :is(#thread,[data-testid="conversation-panel"],
@@ -1464,7 +1464,7 @@
     line-height:1.42!important;
   }
   html body [data-ebook-quick-label="new-chat"]::before {
-    background:rgba(242,215,120,.87)!important;
+    background:rgba(242,215,120,.45)!important;
   }
 
   /* Only the JS-identified active conversation breadcrumb receives highlighting.
@@ -1496,6 +1496,7 @@
     border:0!important;
     border-radius:0!important;
     background:#D8EA8B!important;
+    opacity:.50!important;
     clip-path:polygon(0 20%,16% 8%,48% 10%,79% 3%,100% 17%,98% 88%,73% 98%,38% 93%,1% 100%)!important;
     transform:rotate(-.35deg)!important;
   }
@@ -1722,14 +1723,9 @@
     inset-inline:0!important;
     inset-block:12% 8%!important;
     background-color:var(--eb-org-marker)!important;
-    opacity:.81!important;
+    opacity:.50!important;
     clip-path:polygon(0% 19%,8% 9%,26% 12%,43% 5%,65% 10%,84% 4%,98% 13%,100% 31%,98% 44%,100% 63%,97% 84%,79% 93%,57% 90%,35% 97%,15% 91%,1% 100%,2% 72%,0% 51%,2% 34%)!important;
     transform:rotate(-.45deg)!important;
-  }
-
-  /* Numbered project markers only: lighter pastel ink. */
-  html body [data-app-action-sidebar-project-row] [data-ebook-project-marker^="number-"]::after {
-    opacity:.50!important;
   }
 
 
