@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.2.4
+// @version      2.2.5
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -492,9 +492,11 @@ function rect(n){const r=n?.getBoundingClientRect();return r&&r.width>1&&r.heigh
 let act=-1,moment=1.78,burst=0,eventUntil=0,eventArt=0,eventAct=1,showing=false,frame=0,last=0,work=false,active=false
 let timer=0,poll=0,route='',state='배치 대기 중'
 let follow=null,scrollFrame=0
+const positions=new WeakMap()
 const watch=new ResizeObserver(entries=>{
  if(!active||modal.open)return
- if(entries.some(e=>e.target===follow||e.target.matches('main,[role=main],[data-ebook-outline-host],aside')))layer.hidden=true
+ // Observing a newly visible message also produces an initial resize notification.
+ // Never blank the entire layer just because the reading line changed.
  scroll()
 })
 const watched=new Set()
@@ -503,7 +505,7 @@ function track(nodes){
  for(let n of watched)if(!next.has(n)){watch.unobserve(n);watched.delete(n)}
  for(let n of next)if(!watched.has(n)){watch.observe(n);watched.add(n)}
 }
-function clearSlot(n){if(n.hidden)return;n.hidden=true;wipe(n);delete n.dataset.key;if(n===cast){showing=false;act=-1}}
+function clearSlot(n){positions.delete(n);if(n.hidden)return;n.hidden=true;wipe(n);delete n.dataset.key;if(n===cast){showing=false;act=-1}}
 function clearAll(){follow=null;slots.forEach(clearSlot);work=false}
 function pose(n,i){n.replaceChildren(vector(JarooDuo.draw(i,moment,paused?0:burst,paused)))}
 function render(i,id,x,y,w){
@@ -603,23 +605,24 @@ function layout(){
  if(work!==busy){if(work&&pref.events){eventUntil=performance.now()+2200;eventArt=7;eventAct=3}work=busy;burst=1}
  const liveTurn=idx===msgs.length-1||!msgs.length||latest?.matches(user)&&idx===msgs.length-2
  const flash=liveTurn&&pref.events&&performance.now()<eventUntil
- const ids=pref.topic&&pick?pick.slice(1,4).filter(Boolean).slice(0,pref.count):[]
- if(pref.events&&(flash||busy&&liveTurn))ids.unshift(flash?eventArt:71)
  const compact=vw<=1360||R-L<1100
  const outerGap=compact?9:17,innerGap=compact?13:21,minArt=compact?32:56
  const lanes=[{l:L+outerGap,r:a-innerGap},{l:b+innerGap,r:R-outerGap}].map((v,i)=>({...v,i,w:Math.floor(v.r-v.l),used:[]}))
- if(compact)ids.splice(lanes.filter(l=>l.w>=minArt).length)
- else if(Math.max(...lanes.map(l=>l.w))<165)ids.splice(1)
  const taken=new Set(),middle=at(.45)
  function place(i,id,l,w,y){
   const x=i===0?(l.l+l.r-w)/2:l.i?l.l:l.r-w,h=w*.64
   if(x<L+outerGap-1||x+w>R-outerGap+1||!(x+w<=a-innerGap+1||x>=b+innerGap-1))return false
   const guard=compact?8:12
   if(protectedRects.some(t=>x+w+guard>t.left&&x-guard<t.right&&y+h/2+guard>t.top&&y-h/2-guard<t.bottom))return false
-  if(y-h/2<top||y+h/2>bottom||l.used.some(([cy,ch])=>Math.abs(y-cy)<(ch+h)/2+23))return false
+  if((i===0 ? y-h/2<top||y+h/2>bottom : y+h/2<=top||y-h/2>=bottom)||l.used.some(([cy,ch])=>Math.abs(y-cy)<(ch+h)/2+23))return false
   for(let dx of [.06,.5,.94])for(let dy of [-.44,0,.44]){
-   const e=document.elementFromPoint(x+dx*w,y+dy*h)
+   const py=y+dy*h;if(py<top||py>=bottom)continue
+   const e=document.elementFromPoint(x+dx*w,py)
    if(!e||e.closest('button,a,textarea,[contenteditable=true],iframe,aside,nav,[role=dialog],[role=menu],[data-ebook-outline-host],pre,table,img,canvas,'+both)||(!main.contains(e)&&e!==main))return false
+  }
+  if(i){
+   const same=slots.findIndex((n,k)=>k>=i&&n.dataset.key===String(id))
+   if(same>i)[slots[i],slots[same]]=[slots[same],slots[i]]
   }
   render(i,id,x,y,w);l.used.push([y,h]);taken.add(i);return true
  }
@@ -630,26 +633,71 @@ function layout(){
    if(width>=180&&place(0,action,l,width,middle))break
   }
  }
- if(!taken.has(0)&&!ids.length&&pref.idle)ids.push(71)
- let i=1
- for(const id of new Set(ids)){
+ // Keep margin art in document coordinates. The reading line drives only the duo.
+ layer.style.cssText='position:absolute;inset:0;clip-path:inset('+top+'px 0 '+Math.max(0,H-bottom)+'px 0)'
+ const candidates=[],turns=new Map()
+ const previous=slots.slice(1).map(n=>positions.get(n)).filter(Boolean)
+ if(pref.topic){
+  for(const node of visible){
+   let k=msgs.lastIndexOf(node)
+   while(k>0&&!msgs[k].matches(user))k--
+   const prompt=msgs[k]
+   if(turns.has(prompt))continue
+   const answer=msgs[k+1]?.matches(bot)?msgs[k+1]:null
+   const q=boxes.get(prompt)||prompt.getBoundingClientRect()
+   const ar=answer&&(boxes.get(answer)||answer.getBoundingClientRect())
+   const scene=topic(read(prompt))||answer&&topic(read(answer))
+   if(!scene)continue
+   turns.set(prompt,true)
+   const arts=scene.slice(1,4).filter(Boolean)
+   const first=q.height?q.top+Math.min(q.height/2,110):ar?.top
+   if(!Number.isFinite(first))continue
+   const add=(id,y,priority,part=-1)=>{
+    if(y<=top-55||y>=bottom+55)return
+    const old=previous.find(v=>v.prompt===prompt&&v.part===part&&v.id===id)
+    candidates.push({id,y,priority,prompt,part,old})
+   }
+   add(arts[0],first,0)
+   if(!ar||ar.height<140)continue
+   const response=topic(read(answer).slice(0,520))
+   if(response&&response[1]!==arts[0]&&!arts.includes(response[1]))arts[2]=response[1]
+   // Fixed spacing, including while streaming. Never scale offsets by answer height.
+   const y0=Math.max(first+180,ar.top+125)
+   for(let j=Math.max(0,Math.floor((top-y0-55)/360));;j++){
+    const y=y0+j*360
+    if(y>=Math.min(bottom+55,ar.bottom-12))break
+    add(arts[(j+1)%arts.length]||arts[0],y,1,j)
+   }
+  }
+ }
+ candidates.sort((a,b)=>(!!b.old-!!a.old)||a.priority-b.priority||Math.abs(a.y-reading)-Math.abs(b.y-reading))
+ const transient=flash||busy&&liveTurn&&pref.events
+ if(transient)candidates.push({id:flash?eventArt:71,y:at(.48),event:true})
+ if(!taken.has(0)&&!candidates.length&&pref.idle&&!turns.size)candidates.push({id:71,y:at(.48)})
+ let i=1,topics=0
+ const seen=new Set()
+ for(const {id,y,event,prompt,part,old} of candidates){
   if(i>4)break
-  const target=[0,.48,.16,.82,.32][i]
-  outer:for(const l of [lanes[i%2],lanes[1-i%2]]){
+  if(!event&&topics>=pref.count||seen.has(id))continue
+  for(const l of old?.side===0?[lanes[0],lanes[1]]:[lanes[1],lanes[0]]){
+   if(!l.i&&taken.has(0)&&!event)continue
    if(compact&&l.used.length)continue
-   const width=compact?Math.min(l.w,68,Math.round((i===1?60:50)*pref.size/100)):Math.min(l.w,160,(i===1?129:98)*pref.size/100)
+   const width=compact?Math.min(l.w,68,Math.round(60*pref.size/100)):Math.min(l.w,160,129*pref.size/100)
    if(width<minArt)continue
-   if(place(i,id,l,width,at(target))){i++;break outer}
+   if((event?[y,y+125,y-125]:[y]).some(cy=>place(i,id,l,width,cy))){
+    if(prompt)positions.set(slots[i],{prompt,part,id,side:l.i});else positions.delete(slots[i])
+    i++;seen.add(id);if(!event)topics++;break
+   }
   }
  }
  layer.hidden=false
  // Validate the painted geometry as well as the requested CSS coordinates.
  for(const j of taken){
   const t=slots[j].getBoundingClientRect()
-  if(!t.width||t.left<L+outerGap-2||t.right>R-outerGap+2||!(t.right<=a-innerGap+2||t.left>=b+innerGap-2)||t.top<top-2||t.bottom>bottom+2)taken.delete(j)
+  if(!t.width||t.left<L+outerGap-2||t.right>R-outerGap+2||!(t.right<=a-innerGap+2||t.left>=b+innerGap-2)||(j===0&&(t.top<top-2||t.bottom>bottom+2)))taken.delete(j)
  }
  const free=lanes.map(l=>Math.max(0,Math.floor(l.w)))
- state=(compact?'소형 · ':'')+'왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||ids.length?'안전한 여백 부족':'표시할 그림 없음'))
+ state=(compact?'소형 · ':'')+'왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||candidates.length?'안전한 여백 부족':'표시할 그림 없음'))
  slots.forEach((n,j)=>{if(!taken.has(j))clearSlot(n)})
 }
 function schedule(ms=125){if(!active||scrollFrame||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
@@ -724,7 +772,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.2.4')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.2.5')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
