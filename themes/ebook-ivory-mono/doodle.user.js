@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.2.0
+// @version      2.2.1
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -353,9 +353,6 @@ html body :is(main,[role=main]) :is(.markdown,.prose) th{box-shadow:inset 0 -2px
 html body :is(#page-header,header) :is(h1,[data-testid="conversation-title"],[data-thread-title],[data-d-component="title"]){
  text-decoration-line:underline!important;text-decoration-color:#65f5c48c!important;text-decoration-thickness:.23em!important;text-underline-offset:.08em!important;text-decoration-skip-ink:none!important
 }
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"][aria-current=page],a[href*="/c/"][data-jaroo-selected=true],[data-jaroo-selected=true] a[href*="/c/"]){
- box-shadow:inset 3px 0 #65f5c4,inset 0 -1px #141e3630!important;border-radius:7px 12px 9px 5px!important;
-}
 html body :is(#composer-background,[data-testid=composer]:not(:has(#composer-background))):has(:is(#prompt-textarea,[contenteditable=true],textarea)){
  box-shadow:2px 3px 0 #141e3630,0 0 0 1px #141e3614!important;
 }
@@ -372,95 +369,44 @@ function applyInk(){
  else accent.remove()
 }
 // Paint-only add-ons for the existing sidebar and outline. Never replace controls.
-const artURL=id=>'url("data:image/svg+xml,'+encodeURIComponent(svgOf(id).outerHTML.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '))+'")'
-const inkSide=`
-@media screen {
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid="sidebar"],#sidebar-header + nav,aside:has(a[href*="/c/"])) {
- background-image:radial-gradient(circle,#141e3610 .8px,transparent .9px)!important;background-size:14px 14px!important;
-}
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"],a[href="/"],a[href="/images"],a[href="/library"],a[href="/apps"],a[href="/gpts"],[data-app-action-sidebar-project-row]){
- border-radius:7px 12px 9px 6px!important
-}
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"],a[href="/"],a[href="/images"],a[href="/library"],a[href="/apps"],a[href="/gpts"],[data-app-action-sidebar-project-row]):hover{
- box-shadow:inset 0 -3px #65f5c488,inset 0 0 0 1px #141e3644!important
-}
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"][aria-current=page],a[href*="/c/"][data-jaroo-selected=true],[data-jaroo-selected=true] a[href*="/c/"]){
- box-shadow:inset 4px 0 #65f5c4,inset 0 0 0 1.4px #141e36b0,1px 2px 0 #141e3624!important;
- background-image:linear-gradient(100deg,#65f5c435,transparent 82%)!important
-}
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(h2,h3,[role=heading]):not(:has(button)){
- text-decoration:underline #65f5c47d .29em!important;text-underline-offset:.04em!important;text-decoration-skip-ink:none!important
-}
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) a[href="/"]:not(:has([role=img])):hover{
- background-image:${artURL(78)}!important;background-position:right 12px center!important;background-size:30px auto!important;background-repeat:no-repeat!important
-}
-html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href="/images"],a[href="/library"],a[href="/apps"],a[href="/gpts"],a[href="/"]) svg:first-child{
- filter:drop-shadow(1px 1px 0 #65f5c496)
-}
-}`
+// Reuse the original face, with no circular badge or added interactive element.
+const faceArt='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-111 -94 176 173" fill="none" stroke="#141e36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+JarooDuo.face(0,-4,0,0,false)+'</svg>'
+const portrait='background:transparent url("data:image/svg+xml,'+encodeURIComponent(faceArt)+'") center / contain no-repeat!important;content:""!important;position:absolute!important;pointer-events:none!important;display:block!important;visibility:visible!important;padding:0!important;margin:0!important;border:none!important;box-shadow:none!important;'
 const inkClock=`
-@media screen {
-:host .fallback-brand{border-bottom-color:#192546!important;box-shadow:0 2px #19254616}
-:host .brand-title{color:#192546!important}
-:host .brand-title span:last-child{background:linear-gradient(178deg,transparent 62%,#65f5c46b 65% 89%,transparent 92%)}
-:host .brand-subtitle{letter-spacing:.08em}
-:host .ebook-time-toggle:hover,:host .life-setup-toggle:hover,:host .weather-line:hover{box-shadow:inset 0 -4px #65f5c485!important}
-:host .life-marker::before{background:#192546!important;transform:rotate(-1deg)}
-:host .life-marker{filter:drop-shadow(1px 2px 0 #65f5c494)}
-:host .life-setup-toggle,:host .life-setup button,:host .weather-setup button{border-radius:5px 7px 4px 6px!important;box-shadow:1px 1px #19254668;border-color:#19254699!important}
-:host :is(.life-setup,.weather-setup) :is(input,select){border-radius:6px!important;box-shadow:inset 0 -2px #65f5c469}
-:host .life-card{--stripe:#65f5c4}
-:host .life-card.work{--stripe:#83caff}
-:host .life-card.after{--stripe:#b8a3ff}
-:host .life-label{background:linear-gradient(178deg,transparent 61%,color-mix(in srgb,var(--stripe) 40%,transparent) 66% 89%,transparent 93%);background-size:3.3em 100%;background-repeat:no-repeat}
-:host :is(.career-bar,.life-bar){box-shadow:0 0 0 1px #19254645!important}
-:host :is(.career-bar-fill,.life-bar-fill){background:repeating-linear-gradient(120deg,transparent 0 5px,#1925463b 5px 6.5px),var(--stripe,#65f5c4)!important;box-shadow:inset 0 -1px #19254666!important}
-:host .life-progress-stat strong{background:linear-gradient(177deg,transparent 68%,#b8a3ff50 70% 90%,transparent 92%)}
-:host .life-progress-stat.remaining strong,:host .date-main{background:linear-gradient(177deg,transparent 68%,#65f5c454 70% 90%,transparent 92%)}
-:host .digital-time{filter:drop-shadow(1px 1px 0 #65f5c471)}
-:host .jaroo-center .run{--jd-tab:#83caff}
-:host .jaroo-center .done{--jd-tab:#65f5c4}
-:host .jaroo-center :is(.run,.done) .jaroo-top-badge{border-radius:7px 9px 5px 8px!important;box-shadow:inset 0 0 0 1px #19254665,inset 0 -3px var(--jd-tab)!important}
-:host .jaroo-center :is(.run,.done)[data-active=true] .jaroo-top-badge{box-shadow:inset 0 0 0 1.6px #192546,inset 0 -4px var(--jd-tab)!important}
-:host .jaroo-center .jaroo-top-word{background:linear-gradient(176deg,transparent 60%,color-mix(in srgb,var(--jd-tab) 55%,transparent) 63% 91%,transparent 95%)}
-:host .jaroo-mode-switch[aria-pressed=true] .jaroo-mode-track{background:#65f5c4!important;box-shadow:inset 0 0 0 1px #192546!important}
-:host .jaroo-focus-header strong{background:linear-gradient(transparent 60%,#65f5c478 60% 93%,transparent 93%)}
-@container jaroo-dashboard (min-width:245px){
- :host .life-title .life-marker::after,:host .life-progress-title .life-marker::after{
-  content:"";position:absolute;left:calc(100% + 9px);width:36px;height:26px;top:50%;transform:translateY(-50%);background:${artURL(98)} no-repeat center/contain;pointer-events:none}
- :host .life-progress-title .life-marker::after{background-image:${artURL(144)}}
-}
-@container jaroo-dashboard (min-width:280px){
- :host .brand-subtitle{position:relative}
- :host .brand-subtitle::after{content:"";width:44px;height:24px;position:absolute;bottom:-5px;left:calc(100% + 7px);background:${artURL(102)} no-repeat center/contain;pointer-events:none}
-}
+@container jaroo-dashboard (min-width:190px){
+ :host(:not([data-jaroo-brand-in-header=true])) .brand-word{position:relative}
+ :host(:not([data-jaroo-brand-in-header=true])) .brand-word:has(.jaroo-brand-emblem)::after{
+  ${portrait}width:32px;height:32px;top:0;left:44px
+ }
 }`
-const inkSearch=`
-@media screen {
-:host .toggle{border-radius:19px 14px 18px 13px!important;border-color:#192546!important;box-shadow:2px 2px #192546!important}
-:host .toggle-label{background:linear-gradient(177deg,transparent 54%,#65f5c4a8 57% 85%,transparent 89%)}
-:host .toggle[aria-expanded=true]{box-shadow:2px 3px #65f5c4!important}
-:host .toggle .outline-menu-icon{filter:drop-shadow(1px 1px #65f5c4)}
-:host .panel{border-color:#192546!important;box-shadow:1px 1px 0 1px #192546,4px 5px #19254638,0 8px 26px #19254619!important;border-radius:13px 17px 11px 14px!important}
-:host .head{background-image:radial-gradient(circle,#19254615 .8px,transparent 1px);background-size:12px 12px;border-bottom-color:#19254666!important}
-:host .title{color:#192546!important;font-size:clamp(16px,5.4vw,20px)!important;letter-spacing:-.035em!important;padding-right:43px;background:${artURL(58)} right center/41px 28px no-repeat,linear-gradient(177deg,transparent 58%,#65f5c490 61% 86%,transparent 90%) left bottom/7.3em 100% no-repeat}
-:host .search{border-color:#192546a6!important;border-radius:9px 7px 10px 6px!important;box-shadow:1px 2px #19254655!important}
-:host .search:focus{outline-color:#192546!important;box-shadow:2px 4px #65f5c4!important}
-:host .position:not(:disabled):hover{text-decoration:underline #65f5c4 3px;text-underline-offset:1px}
-:host .question{border-top-style:dashed!important}
-:host .entry .index{color:#192546!important;font-weight:650!important;background:linear-gradient(175deg,transparent 32%,#83caff65 34% 87%,transparent 90%)}
-:host .entry:nth-child(3n+2) .index{background-image:linear-gradient(175deg,transparent 32%,#ff9fcc70 34% 87%,transparent 90%)}
-:host .entry:nth-child(3n) .index{background-image:linear-gradient(175deg,transparent 32%,#d9ff8399 34% 87%,transparent 90%)}
-:host .entry[aria-current=location]{border-radius:7px 10px 6px 8px!important;box-shadow:inset 4px 0 #65f5c4,inset 0 0 0 1.4px #192546!important;background-image:linear-gradient(100deg,#65f5c42b,transparent)!important}
-:host .entry:not([aria-current]):hover{box-shadow:inset 3px 0 #83caff!important}
-:host .entry .label mark{background:#ffe17d!important;border-radius:3px 1px 4px 2px!important}
-:host .settings summary{background:${artURL(56)} right 12px center/33px auto no-repeat}
-:host .settings[open] summary{box-shadow:inset 0 -2px #65f5c486}
-:host .rescan{background:linear-gradient(177deg,transparent 53%,#65f5c473 57% 85%,transparent 89%);text-decoration:none!important}
-:host .rescan:hover{box-shadow:inset 0 -2px #192546}
+const inkSide=`
+@media screen{
+html body [data-jaroo-brand-source="v3"][data-jaroo-brand-header="true"]::before{
+ ${portrait}
+ left:calc(var(--jaroo-emblem-x) + var(--jaroo-emblem-w) * 1.38)!important;
+ top:var(--jaroo-emblem-y)!important;width:var(--jaroo-emblem-w)!important;height:var(--jaroo-emblem-h)!important;
+ z-index:1!important
+}}`
+function freeHeader(clock){
+ if(!clock||clock.getBoundingClientRect().width<175||!clock.hasAttribute('data-jaroo-brand-in-header'))return false
+ const logo=document.querySelector('[data-jaroo-brand-source="v3"][data-jaroo-brand-header="true"]')
+ if(!logo||!logo.offsetWidth||!logo.offsetHeight)return false
+ const b=logo.getBoundingClientRect(),cs=getComputedStyle(logo),sx=b.width/logo.offsetWidth,sy=b.height/logo.offsetHeight
+ const px=k=>parseFloat(cs.getPropertyValue('--jaroo-emblem-'+k))
+ const w=px('w')*sx,h=px('h')*sy,x=b.left+(logo.clientLeft+px('x'))*sx+1.38*w,y=b.top+(logo.clientTop+px('y'))*sy
+ const title=clock.shadowRoot?.querySelector('.brand-title')?.getBoundingClientRect()
+ if(!title||!(w>=18&&h>=18&&x>=title.left&&x+w+60<title.right&&y>=0&&y+h<=title.top+1))return false
+ for(const i of [.05,.5,.95])for(const j of [.1,.5,.9]){
+  const e=document.elementFromPoint(x+i*w,y+j*h)
+  if(!e)return false
+  if(e!==logo&&!logo.contains(e)&&e.closest('button,a,[role=button],input,svg,img'))return false
+ }
+ return true
 }
-@media(prefers-reduced-motion:no-preference){:host .toggle:hover .outline-menu-icon{transform:rotate(-12deg) scale(1.09)}}
-`
+const inkSearch=`
+@media screen{
+ :host .toggle-label{background-image:linear-gradient(178deg,transparent 62%,#65f5c464 65% 84%,transparent 88%)}
+}`
 const skins=new Map()
 function dress(key,target,enabled,css){
  const old=skins.get(key)
@@ -469,8 +415,9 @@ function dress(key,target,enabled,css){
  if(target&&enabled){const sheet=document.createElement('style');sheet.textContent=css;target.append(sheet);skins.set(key,sheet)}
 }
 function panels(){
- dress('sidebar',document.head,pref.on&&pref.sidebar,inkSide)
- dress('clock',document.getElementById('jaroo-clock-overlay-v25')?.shadowRoot,pref.on&&pref.sidebar,inkClock)
+ const clock=document.getElementById('jaroo-clock-overlay-v25')
+ dress('sidebar',document.head,pref.on&&pref.sidebar&&freeHeader(clock),inkSide)
+ dress('clock',clock?.shadowRoot,pref.on&&pref.sidebar,inkClock)
  dress('search',document.querySelector('[data-ebook-outline-host]')?.shadowRoot,pref.on&&pref.searchPanel,inkSearch)
 }
 
@@ -734,12 +681,12 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.2.0')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.2.1')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,pref.on?state:'두들 꺼짐','note')
  const row=()=>el('div',modal,null,'row')
  let r=row()
- for(const [k,s] of Object.entries({on:'두들 켜기',ink:'대화 꾸미기',sidebar:'사이드바',searchPanel:'Search',duo:'자루와 아이',topic:'대화 반응',events:'동작 반응',idle:'대기 두들'})){
+ for(const [k,s] of Object.entries({on:'두들 켜기',ink:'대화 꾸미기',sidebar:'로고 옆 자루',searchPanel:'Search 밑줄',duo:'자루와 아이',topic:'대화 반응',events:'동작 반응',idle:'대기 두들'})){
   const l=el('label',r),n=el('input',l);n.type='checkbox';n.checked=pref[k];l.append(s)
   n.onchange=()=>{pref[k]=n.checked;save()}
  }
