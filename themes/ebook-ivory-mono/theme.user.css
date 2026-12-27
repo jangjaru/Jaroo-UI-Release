@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.17
+@version      0.3.18
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -1448,7 +1448,7 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.17";
+    --ebook-theme-version:"0.3.18";
   }
   /* Shared cool grey and grain strength. Keep the 22px grid above the grain. */
   html body :is(#thread,[data-testid="conversation-panel"],
@@ -1637,12 +1637,38 @@
     --eb-project-mark-assistant:#D7E9FF;
     --eb-project-mark-philosophy:#DDE0E2;
   }
-  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-ebook-sidebar-seam="true"]) {
+  /* Include Clock's measured rail even if the shell has no stable ID. */
+  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-ebook-sidebar-seam="true"],[data-jaroo-sidebar-width],aside:has(#jaroo-clock-overlay-v25)) {
     border-inline-end:1px solid #303438!important;
     box-shadow:none!important;
   }
-  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-ebook-sidebar-seam="true"]) :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-ebook-sidebar-seam="true"]) {
+  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-ebook-sidebar-seam="true"],[data-jaroo-sidebar-width],aside:has(#jaroo-clock-overlay-v25)) :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-ebook-sidebar-seam="true"],[data-jaroo-sidebar-width],aside:has(#jaroo-clock-overlay-v25)) {
     border-inline-end:0!important;
+  }
+
+  /* Paint above full-bleed menu children without blocking resize or clicks. */
+  @supports (left:anchor(right)) and (anchor-name:--jaroo-rail) {
+    html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-ebook-sidebar-seam="true"],[data-jaroo-sidebar-width],aside:has(#jaroo-clock-overlay-v25)):not(:is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-ebook-sidebar-seam="true"],[data-jaroo-sidebar-width],aside:has(#jaroo-clock-overlay-v25)) *) {
+      anchor-name:--jaroo-rail!important;
+    }
+    html body:has(:is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-ebook-sidebar-seam="true"],[data-jaroo-sidebar-width],aside:has(#jaroo-clock-overlay-v25)))::after {
+      content:""!important;
+      position:fixed!important;
+      position-anchor:--jaroo-rail!important;
+      left:calc(anchor(right, -10px) - 1px)!important;
+      top:anchor(top, 0px)!important;
+      bottom:anchor(bottom, 100vh)!important;
+      right:auto!important;
+      width:1px!important;
+      height:auto!important;
+      margin:0!important;
+      padding:0!important;
+      border:0!important;
+      background:#303438!important;
+      box-shadow:none!important;
+      pointer-events:none!important;
+      z-index:41!important;
+    }
   }
 
   /* Shade the existing segmented control in its native header location.
