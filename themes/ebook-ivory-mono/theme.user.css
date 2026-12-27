@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.15
+@version      0.3.16
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -46,9 +46,9 @@
      Reduce cream/yellow cast while retaining the original paper grain, grid,
      New Chat ink highlight and all typography/interactive behavior. */
   :root {
-    --eb-paper: #F2F4F6;
+    --eb-paper: #EFF1F3;
     --eb-panel: #F8F9F7;
-    --eb-rail: #EEF0F2;
+    --eb-rail: #EFF1F3;
     --eb-soft: #E7EBEA;
     --eb-ink: #1F1E1A;
     --eb-secondary: #4C4942;
@@ -531,7 +531,7 @@
      click/keyboard behavior. Color roles are informational, not decorations. */
   :root {
     --eb-notebook-grid: rgba(85,97,105,.018);
-    --eb-composer-paper: #F3F5F3;
+    --eb-composer-paper: #F2F4F6;
     --eb-composer-line: #CED6D6;
     --eb-quiet-focus: #8B989A;
     --eb-dot-size: 8px;
@@ -1426,9 +1426,9 @@
      Only visual overrides. Clock/Status/Mapper, RUN/DONE, Live Clock and
      underlying ChatGPT controls keep their original JavaScript owners. */
   :root {
-    --eb-paper:#F2F4F6!important;
+    --eb-paper:#EFF1F3!important;
     --eb-panel:#F5F6F6!important;
-    --eb-rail:#EEF0F2!important;
+    --eb-rail:#EFF1F3!important;
     --eb-soft:#E4E8EA!important;
     --eb-ink:#292D30!important;
     --eb-secondary:#535B60!important;
@@ -1437,7 +1437,7 @@
     --eb-line-strong:#89979E!important;
     --eb-accent-ink:#303438!important;
     --eb-notebook-grid:rgba(85,97,105,.018)!important;
-    --eb-composer-paper:#F5F6F6!important;
+    --eb-composer-paper:#F2F4F6!important;
     --eb-composer-line:#BFC8CC!important;
     --eb-quiet-focus:#7B898F!important;
     --eb-user-sent-optical-size:16.067px!important; /* 12.05pt; previous - 0.2pt */
@@ -1448,15 +1448,15 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.15";
+    --ebook-theme-version:"0.3.16";
   }
-  /* Same cool grey hue on both surfaces. Soften grain below the 22px grid. */
+  /* Shared cool grey and grain strength. Keep the 22px grid above the grain. */
   html body :is(#thread,[data-testid="conversation-panel"],
       [data-testid="conversation-thread"],main,[role="main"]) {
     background-image:
       linear-gradient(to right,var(--eb-notebook-grid) 1px,transparent 1px),
       linear-gradient(to bottom,var(--eb-notebook-grid) 1px,transparent 1px),
-      linear-gradient(rgba(242,244,246,.83),rgba(242,244,246,.83)),
+      linear-gradient(rgba(239,241,243,.88),rgba(239,241,243,.88)),
       var(--eb-classic-paper-grain)!important;
     background-size:22px 22px,22px 22px,100% 100%,240px 240px!important;
   }
@@ -1537,7 +1537,7 @@
     #slate-sidebar,[data-testid="sidebar"]) {
     background-color:var(--eb-rail)!important;
     background-image:
-      linear-gradient(rgba(238,240,242,.88),rgba(238,240,242,.88)),
+      linear-gradient(rgba(239,241,243,.88),rgba(239,241,243,.88)),
       var(--eb-classic-paper-grain)!important;
     background-size:100% 100%,240px 240px!important;
     background-repeat:no-repeat,repeat!important;
