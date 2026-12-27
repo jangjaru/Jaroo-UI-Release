@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo's Company · Sidebar Live Clock
 // @namespace    jaroo.local.chatgpt
-// @version      3.11.59
+// @version      3.11.60
 // @description  E-book first-paint dashboard, local Life Clock profile and LCD clock; no legacy theme or remote font.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -280,12 +280,7 @@
       .digital-time{display:flex;align-items:center;justify-content:flex-end;min-width:0;height:var(--clock-digit-height);color:#41494D;white-space:nowrap}
       .pair{display:inline-flex;align-items:center;gap:0;flex:0 0 auto}
       .digit{display:inline-block;position:relative;flex:0 0 var(--clock-digit-width);width:var(--clock-digit-width);height:var(--clock-digit-height)}
-      .digit .seg{position:absolute;display:block;pointer-events:none;fill:#D5DADC;shape-rendering:geometricPrecision}
-      .digit .seg.on{fill:#41494D}
-      .seg-a,.seg-g,.seg-d{left:calc(var(--clock-segment-thickness)*.65 + .5px);right:calc(var(--clock-segment-thickness)*.65 + .5px);width:calc(100% - (var(--clock-segment-thickness)*1.3 + 1px));height:var(--clock-segment-thickness)}
-      .seg-a{top:0}.seg-g{top:calc(50% - var(--clock-segment-thickness)/2)}.seg-d{bottom:0}
-      .seg-f,.seg-e,.seg-b,.seg-c{width:var(--clock-segment-thickness);height:calc(50% - var(--clock-segment-thickness)*.7)}
-      .seg-f,.seg-b{top:calc(var(--clock-segment-thickness)*.35)}.seg-e,.seg-c{bottom:calc(var(--clock-segment-thickness)*.35)}.seg-f,.seg-e{left:.7px}.seg-b,.seg-c{right:.7px}
+      .digit .lcd-glyph{display:block;width:100%;height:100%;fill:currentColor;shape-rendering:geometricPrecision}
       .separator{display:inline-block;position:relative;flex:0 0 var(--clock-separator-width);width:var(--clock-separator-width);height:var(--clock-digit-height);font-size:0;line-height:0;color:#41494D}
       .separator::before,.separator::after{content:"";position:absolute;left:50%;width:calc(var(--clock-segment-thickness)*.78);height:calc(var(--clock-segment-thickness)*.78);border-radius:50%;background:currentColor;transform:translateX(-50%)}
       .separator::before{top:29%}.separator::after{bottom:29%}
@@ -529,11 +524,14 @@
   }
   let lifeMountState = 'overlay-reserved-space';
 
-  // Rounded SVG bevels preserve the existing segment boxes, colors, and
-  // status dock's .digital-time .digit geometry. No per-tick geometry work.
+  // LCD option 2: one compound path per cell. Preserve six fixed-width slots.
   const LCD_SVG_NS='http://www.w3.org/2000/svg';
-  const LCD_HORIZONTAL='M18 0 H82 Q87 0 90 8 L97 37 Q100 50 97 63 L90 92 Q87 100 82 100 H18 Q13 100 10 92 L3 63 Q0 50 3 37 L10 8 Q13 0 18 0 Z';
-  const LCD_VERTICAL='M38 2 Q50 0 62 2 L93 9 Q100 11 100 15 V85 Q100 89 93 91 L62 98 Q50 100 38 98 L7 91 Q0 89 0 85 V15 Q0 11 7 9 Z';
+  const LCD_PATHS = (() => {
+    const bars=['M2.7 1.6L4.3 0H15.7L17.3 1.6L14.3 4.6H5.7Z','M17.9 2.2L19 3.4V16.6L17 18.6L14.4 16.1V5.7Z','M17 19.4L19 21.4V34.6L17.9 35.8L14.4 32.3V21.9Z','M2.7 36.4L5.7 33.4H14.3L17.3 36.4L15.7 38H4.3Z','M3 19.4L5.6 21.9V32.3L2.1 35.8L1 34.6V21.4Z','M2.1 2.2L5.6 5.7V16.1L3 18.6L1 16.6V3.4Z','M3.6 19L5.9 16.7H14.1L16.4 19L14.1 21.3H5.9Z']
+    function glyph(v,SEGMENTS){const lit=SEGMENTS[+v],g=bars.slice();if(!lit.includes("g")){g[1]="M17.9 2.2L19 3.4V18.65H14.4V5.7Z";g[2]="M14.4 19.35H19V34.6L17.9 35.8L14.4 32.3Z";g[4]="M1 19.35H5.6V32.3L2.1 35.8L1 34.6Z";g[5]="M2.1 2.2L5.6 5.7V18.65H1V3.4Z"}return g.filter((_,n)=>lit.includes("abcdefg"[n])).join(" ")}
+    return ['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg']
+      .map((_,i,segments)=>glyph(i,segments));
+  })();
   const digits = [];
   for (let groupIndex = 0; groupIndex < 3; groupIndex++) {
     const pair = document.createElement('span');
@@ -542,18 +540,14 @@
       const cell = document.createElement('span');
       cell.className = 'digit';
       cell.dataset.value = '0';
-      for (const id of 'abcdefg') {
-        const seg=document.createElementNS(LCD_SVG_NS,'svg');
-        seg.setAttribute('class','seg seg-'+id);
-        seg.setAttribute('viewBox','0 0 100 100');
-        seg.setAttribute('preserveAspectRatio','none');
-        seg.setAttribute('aria-hidden','true');
-        seg.setAttribute('focusable','false');
-        const path=document.createElementNS(LCD_SVG_NS,'path');
-        path.setAttribute('d','agd'.includes(id)?LCD_HORIZONTAL:LCD_VERTICAL);
-        seg.appendChild(path);
-        cell.appendChild(seg);
-      }
+      const glyph=document.createElementNS(LCD_SVG_NS,'svg');
+      glyph.setAttribute('class','lcd-glyph');
+      glyph.setAttribute('viewBox','0 0 20 38');
+      glyph.setAttribute('preserveAspectRatio','none');
+      glyph.setAttribute('aria-hidden','true');
+      glyph.setAttribute('focusable','false');
+      glyph.appendChild(document.createElementNS(LCD_SVG_NS,'path'));
+      cell.appendChild(glyph);
       pair.appendChild(cell);
       digits.push(cell);
     }
@@ -566,13 +560,9 @@
     }
   }
 
-  // Seven-segment on/off maps; only update the six cells when values change.
-  const SEGMENTS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg',
-                    'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
   function setDigit(cell, value) {
     if (cell.dataset.value === value && cell.dataset.drawn === '1') return;
-    const active = SEGMENTS[Number(value)] || '';
-    for (const seg of cell.children) seg.classList.toggle('on', active.includes(seg.classList[1].slice(-1)));
+    cell.firstElementChild.firstElementChild.setAttribute('d',LCD_PATHS[Number(value)] || '');
     cell.dataset.value = value;
     cell.dataset.drawn = '1';
   }
@@ -1572,7 +1562,7 @@
     const dateMain = `${parts.month}.${parts.day}(${parts.weekday})`;
     if(dateMainEl.textContent !== dateMain) dateMainEl.textContent = dateMain;
     updateWeather();
-    // Visible glyphs are lightweight monospace text; screen readers receive the full label.
+    // Visible glyphs are fixed-width SVGs; screen readers receive the full label.
     const clockLabel=`한국 표준시 ${parts.hour}시 ${parts.minute}분 ${parts.second}초`;
     if(clockEl.getAttribute('aria-label')!==clockLabel)clockEl.setAttribute('aria-label',clockLabel);
     const numbers = parts.hour + parts.minute + parts.second;
@@ -1691,9 +1681,9 @@
     if (PAGE[RUNTIME_KEY]?.dispose === dispose) delete PAGE[RUNTIME_KEY];
   }
   PAGE[RUNTIME_KEY] = {
-    version: '3.11.59', dispose,beginPerformanceSample,endPerformanceSample,
+    version: '3.11.60', dispose,beginPerformanceSample,endPerformanceSample,
     diagnostics: () => ({
-      version: '3.11.59', ...placementReport,
+      version: '3.11.60', ...placementReport,
       hostConnected: host.isConnected,
       display: getComputedStyle(host).display,
       clockPresent: Boolean(shadow.querySelector('.clock')),
