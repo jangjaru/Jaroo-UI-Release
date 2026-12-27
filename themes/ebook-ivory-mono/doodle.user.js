@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.1.0
+// @version      2.1.1
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -25,7 +25,7 @@ style.textContent=`
 :host{all:initial!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:19!important;contain:strict!important;display:block!important;color:#192546!important;font:14px/1.45 system-ui,sans-serif!important}
 *{box-sizing:border-box}[hidden]{display:none!important}svg{display:block;width:100%;height:100%;overflow:visible}
 .slot{position:absolute;pointer-events:none;user-select:none;overflow:clip;contain:paint}
-@media(max-width:1120px){.slot{display:none!important}}
+@media(max-width:1220px){.slot{display:none!important}}
 @media(max-width:1360px){.slot:first-child{display:none!important}}text{font-family:"Segoe Print",system-ui,sans-serif;font-weight:600}
 dialog{background:#f7f9fa;color:#192546;margin:auto;width:min(820px,94vw);max-height:90vh;padding:18px 20px;border:2px solid;border-radius:16px;pointer-events:auto;box-shadow:4px 5px #192546;overscroll-behavior:contain}
 dialog::backdrop{background:#12223760}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}header{justify-content:space-between;font-size:17px}button,input,select{font:inherit;color:inherit;border:1px solid #aab5c0;background:#fff;padding:6px 10px;border-radius:8px}button,select{cursor:pointer}button:hover,button.active{background:#87f3d4;border-color:#192546}label{display:inline-flex;align-items:center;gap:5px}input{accent-color:#154c46;max-width:100%}
@@ -399,10 +399,11 @@ function topic(s){
 function rect(n){const r=n?.getBoundingClientRect();return r&&r.width>1&&r.height>1&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth?r:null}
 let act=-1,moment=1.78,burst=0,eventUntil=0,eventArt=0,eventAct=1,showing=false,frame=0,last=0,work=false,active=false
 let timer=0,poll=0,route='',state='배치 대기 중'
-const watch=new ResizeObserver(()=>{
+let follow=null,scrollFrame=0
+const watch=new ResizeObserver(entries=>{
  if(!active||modal.open)return
- layer.hidden=true
- clearTimeout(timer);timer=0;schedule(16)
+ if(entries.some(e=>e.target===follow||e.target.matches('main,[role=main],[data-ebook-outline-host],aside')))layer.hidden=true
+ scroll()
 })
 const watched=new Set()
 function track(nodes){
@@ -411,7 +412,7 @@ function track(nodes){
  for(let n of next)if(!watched.has(n)){watch.observe(n);watched.add(n)}
 }
 function clearSlot(n){if(n.hidden)return;n.hidden=true;wipe(n);delete n.dataset.key;if(n===cast){showing=false;act=-1}}
-function clearAll(){slots.forEach(clearSlot);work=false}
+function clearAll(){follow=null;slots.forEach(clearSlot);work=false}
 function pose(n,i){n.replaceChildren(vector(JarooDuo.draw(i,moment,paused?0:burst,paused)))}
 function render(i,id,x,y,w){
  const n=slots[i],h=w*(i?108/170:447/720)
@@ -427,7 +428,7 @@ function layout(){
  if(location.pathname!==route){clearAll();eventUntil=0;route=location.pathname}
  state='작은 화면 또는 메뉴 열림'
  const vw=Math.min(W,innerWidth,window.visualViewport?.width||W)
- if(vw<=1120||H<350){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
+ if(vw<=1220||H<350){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
  if(all('dialog[open],[aria-modal=true]:not([hidden]),[role=menu]').some(n=>rect(n)&&n.getAttribute('aria-hidden')!=='true'&&getComputedStyle(n).visibility!=='hidden')){clearAll();return}
  const edit=one(editor),comp=one('#composer-background,[data-testid="composer"]')||edit?.closest('form')||edit
  let cr=rect(comp)||rect(edit)
@@ -436,7 +437,8 @@ function layout(){
  if(mr&&mr.width<850){state='분할 화면 · 여백 그림 숨김';clearAll();return}
  if(!mr){state='대화 영역을 찾는 중';clearAll();return}
  if(cr&&cr.width>mr.width*.9&&rect(edit)?.width>300)cr=rect(edit)
- const top=76,bottom=Math.min(H-24,cr?.top-14||H-90)
+ if(cr&&cr.width<Math.min(420,mr.width*.5))cr=null
+ const top=Math.max(76,mr.top,rect(one('#page-header,main header'))?.bottom||0),bottom=Math.min(mr.bottom,H-24,cr?.top-14||H-90)
  const edges=all('#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav[aria-label],[data-ebook-outline-host],[data-testid*="side-panel"],[data-testid*="canvas-panel"],[role=complementary],[role=dialog],#jaroo-v4-quick-panel,iframe')
  const search=one('[data-ebook-outline-host]')?.shadowRoot
  if(search)edges.push(search.querySelector('.panel'))
@@ -451,15 +453,16 @@ function layout(){
   else{L=R;break}
  }
  const msgs=all(both,main).filter(n=>!n.closest(skip)&&!one(both,n))
- const visible=[],anchors=[]
+ const visible=[],anchors=[],boxes=new Map()
  let a=cr?.left??Infinity,b=cr?.right??-Infinity
  for(let k=msgs.length-1;k>=0;k--){
   const n=msgs[k],r=n.getBoundingClientRect()
-  if(r.bottom<top&&r.height>0)break
+  if(r.bottom<top&&r.height>0&&visible.length)break
   if(!r.width||!r.height||r.top>bottom||r.bottom<top||r.right<=L||r.left>=R)continue
   let content=one('.markdown,.prose,[data-assistant-message-content],.whitespace-pre-wrap',n)||n
   let box=rect(content)||r
   anchors.push(content)
+  boxes.set(n,box)
   for(const child of all('pre,table,iframe,img,canvas,[role=table]',content).slice(0,32)){
    const t=rect(child);if(t)protectedRects.push(t)
   }
@@ -472,32 +475,49 @@ function layout(){
   if(z&&z.width>180&&z.width<mr.width*.95){a=Math.min(a,z.left);b=Math.max(b,z.right);anchors.push(item)}
  }
  track([main,comp,...edges,...visible.slice(0,5),...anchors])
+ // A short right-aligned user bubble cannot define the whole reading column.
+ const half=Math.min(380,mr.width*.37),cx=cr?(cr.left+cr.right)/2:(mr.left+mr.right)/2
+ a=Math.min(a,cx-half);b=Math.max(b,cx+half)
  if(R-L<850){state='분할 화면 · 가용 폭 '+Math.max(0,Math.floor(R-L))+'px · 여백 그림 숨김';clearAll();return}
  state='대화 또는 입력창의 여백 확인 중'
- if((!visible.length&&(!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R-L<320){clearAll();return}
- const latest=visible[0],idx=msgs.lastIndexOf(latest)
+ if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R-L<320){clearAll();return}
+ // Choose a real message at the reading line. Keep the geometry in message coordinates.
+ const reading=top+(bottom-top)*.43
+ const distance=n=>{const r=boxes.get(n);return Math.max(0,r.top-reading,reading-r.bottom)}
+ const latest=visible.reduce((best,n)=>!best||distance(n)<distance(best)?n:best,null)
+ const idx=msgs.lastIndexOf(latest)
+ follow=latest
+ const anchor=boxes.get(latest)
+ // Long answers use stable sections. Do not clamp their positions to the viewport.
+ const step=Math.min(520,Math.max(260,(bottom-top)*.62))
+ const offset=anchor?Math.max(0,Math.floor((reading-anchor.top)/step))*step:0
+ const section=anchor?Math.min(offset,Math.max(0,Math.floor((anchor.height-1)/step)*step)):0
+ const start=anchor?anchor.top+section:top
+ const span=anchor?Math.min(step,anchor.height-section):bottom-top
+ const at=f=>start+span*f
  let pick=null
  for(let j=idx;j>=0&&j>idx-5;j--){
   if(msgs[j].matches(user)){
    pick=topic(read(msgs[j]));break
   }
  }
- if(!pick)for(const n of visible.slice(0,3)){pick=topic(read(n));if(pick)break}
+ if(!pick&&latest)pick=topic(read(latest))
  if(pick&&latest.matches(bot)&&pref.topic){
   const answer=topic(read(latest).slice(0,520))
   if(answer&&answer[1]!==pick[1]&&!pick.slice(1,4).includes(answer[1])){
    pick=pick.slice();pick[pick[2]?3:2]=answer[1]
   }
  }
- const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]'))&&idx===msgs.length-1
+ const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]')) 
  if(work!==busy){if(work&&pref.events){eventUntil=performance.now()+2200;eventArt=7;eventAct=3}work=busy;burst=1}
- const flash=pref.events&&performance.now()<eventUntil
+ const liveTurn=idx===msgs.length-1||!msgs.length||latest?.matches(user)&&idx===msgs.length-2
+ const flash=liveTurn&&pref.events&&performance.now()<eventUntil
  const ids=pref.topic&&pick?pick.slice(1,4).filter(Boolean).slice(0,pref.count):[]
- if(pref.events&&(flash||busy))ids.unshift(flash?eventArt:71)
+ if(pref.events&&(flash||busy&&liveTurn))ids.unshift(flash?eventArt:71)
  const lanes=[{l:L+17,r:a-21},{l:b+21,r:R-17}].map((v,i)=>({...v,i,w:v.r-v.l,used:[]}))
  const compact=vw<=1360||R-L<1100
  if(compact||Math.max(...lanes.map(l=>l.w))<165)ids.splice(1)
- const taken=new Set(),middle=top+(bottom-top)*.45
+ const taken=new Set(),middle=at(.45)
  function place(i,id,l,w,y){
   const x=i===0?(l.l+l.r-w)/2:l.i?l.l:l.r-w,h=w*.64
   if(x<L+12||x+w>R-12||!(x+w<=a-18||x>=b+18))return false
@@ -510,7 +530,7 @@ function layout(){
   render(i,id,x,y,w);l.used.push([y,h]);taken.add(i);return true
  }
  if(pref.duo&&!compact){
-  const action=flash?eventAct:busy&&pref.events?1:pick?.[4]??(latest&&/요약|분석|정리/.test(read(latest))?2:0)
+  const action=flash?eventAct:busy&&liveTurn&&pref.events?1:pick?.[4]??(latest&&/요약|분석|정리/.test(read(latest))?2:0)
   for(const l of [...lanes].sort((x,y)=>y.w-x.w)){
    const width=Math.min(320*pref.size/100,l.w*.94,(bottom-top)*.78)
    if(width>=180&&place(0,action,l,width,middle))break
@@ -520,11 +540,11 @@ function layout(){
  let i=1
  for(const id of new Set(ids)){
   if(i>4)break
-  const target=[0,.55,.18,.8,.33][i]
+  const target=[0,.48,.16,.82,.32][i]
   outer:for(const l of [lanes[i%2],lanes[1-i%2]]){
    const width=Math.min(l.w,compact?68:160,(i===1?129:98)*pref.size/100)
    if(width<56)continue
-   for(let t of [target,.18,.78,.5,.9,.1])if(place(i,id,l,width,top+(bottom-top)*t)){i++;break outer}
+   if(place(i,id,l,width,at(target))){i++;break outer}
   }
  }
  layer.hidden=false
@@ -537,7 +557,7 @@ function layout(){
  state='왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||ids.length?'안전한 여백 부족':'표시할 그림 없음'))
  slots.forEach((n,j)=>{if(!taken.has(j))clearSlot(n)})
 }
-function schedule(ms=125){if(!active||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
+function schedule(ms=125){if(!active||scrollFrame||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
 function resize(){if(!active)return;layer.hidden=true;clearAll();clearTimeout(timer);timer=0;schedule(60)}
 function event(id,n,ms=1800){
  if(!active||!pref.events||modal.open)return
@@ -572,9 +592,17 @@ const obs=new MutationObserver(records=>{
   if(r.target===document.body||r.target.parentElement?.closest(region)||r.target.closest?.(region)){schedule();break}
  }
 })
-function scroll(){schedule(30)}
+function scroll(){
+ if(!active||document.hidden||modal.open||scrollFrame)return
+ clearTimeout(timer);timer=0
+ scrollFrame=requestAnimationFrame(()=>{
+  scrollFrame=0;clearTimeout(timer);timer=0
+  if(follow&&!follow.isConnected)clearAll()
+  layout()
+ })
+}
 function apply(){
- applyInk()
+ cancelAnimationFrame(scrollFrame);scrollFrame=0;applyInk()
  clearTimeout(timer);timer=0;clearInterval(poll);obs.disconnect();track([]);clearAll()
  eventUntil=0;active=!!pref.on;if(!active)state='두들 꺼짐';muted=!active;rate=pref.speed;paused=!pref.motion;energy=pref.motion===2?2:1
  for(let [node,type,fn] of [[window.visualViewport||window,'resize',resize],[window,'resize',resize],[document,'scroll',scroll],[document,'input',input],[document,'click',click]]){
@@ -600,7 +628,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.1')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.1.1')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,pref.on?state:'두들 꺼짐','note')
  const row=()=>el('div',modal,null,'row')
