@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.3.0
+// @version      2.3.1
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -408,25 +408,126 @@ const actText=['자루는 생각이 많고, 아이는 하고 싶은 게 많다.'
 acts.push('고민','안경 고쳐 쓰기','기지개','담배 한 대','아이의 설명','콧수염 장난','음악 감상','스케치','돋보기 검토','버그 추적','로켓 발사','트로피','종이비행기','파일 업로드','독서','여행 계획','계산기','심야 작업','손 인사','운전','모래시계','아이디어')
 actText.push('아이가 물음표를 하나 더 보탠다.','안경을 올리고 다시 본다.','자루가 두 팔을 쭉 편다.','연기가 뽕뽕 올라가는 잠깐의 휴식.','아이가 차트의 핵심을 짚는다.','아이가 붙여 놓은 가짜 콧수염.','자루가 박자를 타면 아이도 따라 춘다.','둘이 색을 고르고 선을 긋는다.','문서를 한 줄씩 살펴본다.','버그가 도망가기 전에 잡자.','둘이 만든 버전을 발사한다.','함께 해낸 일에 별이 쏟아진다.','아이에게 편지를 날린다.','자료를 폴더에 한 장씩 모은다.','한 장만 더 읽자.','지도를 펼치고 다음 목적지를 고른다.','동전까지 꼼꼼히 계산한다.','달이 뜬 뒤에도 키보드는 바쁘다.','자루와 아이가 손을 흔든다.','자루가 운전하고 아이가 길을 본다.','기다리는 동안 모래시계를 뒤집는다.','둘 사이에 전구가 켜진다.')
 
-const matchers=catalog.map(([id,name,keys])=>({name,rx:new RegExp(keys.map(k=>/^[a-z]+$/i.test(k)?'\\b'+k+'\\b':k).join('|'),'i')}))
-function classify(s){
- if(!s)return null;
- const early=[['스톱워치',/(?:발표|시연|발언|질의응답).{0,22}\d+\s*분|\d+\s*분.{0,16}(?:발표|시연|발언|질의응답)/],['달력',/제출\s*마감|마감일|기한|\d+월\s*\d+일/],['도로',/\d+\s*분.{0,8}(?:주행|운전|이동)/],['오일',/엔진\s*오일/],['트로피',/수주\s*(?:성공|완료)|낙찰/],['돈주머니',/\d[\d,.]*\s*(?:억|만)\s*원/],['송전탑',/전력\s*계통|송전탑/],['위험',/주의사항|위험|리스크|경고/],['타이어',/타이어|휠 교체/],['급여',/연봉|급여/],['영수증',/영수증|증빙/],['주유기',/주유|고급유/],['헤드폰',/플레이리스트/],['전구',/핵심 전략|아이디어/]];
- for(const [name,rx] of early)if(rx.test(s))return {name,score:60};
- let best=0,name='';
- for(let a of matchers){const match=a.rx.exec(s);if(!match)continue;
- const score=Math.min(8,match[0].length)*3+(match.index<20?4:0);
- if(score>best){best=score;name=a.name}}
- return name?{name,score:best}:null
+// Local-only Korean lexical matching. Keep one decision for the stage and margin.
+const lex=new Map(),memo=new Map()
+function register(word,type,value){
+ const key=word.toLowerCase().replace(/\s+/g,'')
+ if(!key||key.includes('\\'))return
+ if(!lex.has(key))lex.set(key,[])
+ lex.get(key).push({type,value})
 }
-
-function detect(s){
- const exact=scenes.findIndex(x=>x[5]===s);if(exact>=0)return ['scenes',exact]
- const pref=[7,8,5,11,12,13,14,21,22,26,28,6,0,1,19,20,29]
- for(let i of pref.concat(scenes.map((_,i)=>i)))if(new RegExp(scenes[i][6],'i').test(s))return ['scenes',i]
- const r=classify(s);if(r)return ['icons',catalog.findIndex(a=>a[1]===r.name)]
- const hit=catalog.findIndex(x=>s.includes(x[1]));return hit<0?null:['icons',hit]
+for(const [id,name,keys] of catalog)for(const key of [name,...keys])register(key,'icon',id)
+scenes.forEach((row,i)=>row[6].split('|').forEach(k=>register(k,'scene',i)))
+const aliases=[
+ '발표시간 발표자료 발표자 발표회 프레젠테이션 질의응답','전력망 송전망 전력거래소 송전탑','사업공고 발주계획','입찰 비드검토 노비드','제안발표 제안요청서','마감일 제출마감 제출마감일 제출기한 유효기한 마감시간','평가대기 평가결과를기다리는 평가결과를기다려 평가결과대기','낙찰성공 수주성공 수주완료 수주했다 수주했어','미낙찰 낙찰실패 수주실패','계약서 계약조건 계약금 계약관리 재계약','회고록','차량유지비 자동차유지비 차량비용','엔진오일 오일교환 오일교체 윈터타이어 정비소 정비이력 차량정비','고속도로 자동차전용도로 국도 가속페달 주행거리 주행시간 자율주행 운전면허 운전자 도로교통 도로상황 도로공사 도로변','주유소 주유비 주유량 평균연비 실연비 고급휘발유','지출액 소비내역 소비금액','연봉협상 급여명세서 월급명세서','여행계획 여행지 항공권 항공편 비행기표','재생목록 노랫말 노래방 플레이리스트','아이디어회의','소스코드 개발자 개발환경 코딩 자바스크립트 css js html','오동작 오인식 오탐 디버깅 오류메시지','재배포 배포판 업데이트해줘','첨부파일 파일명 파일경로 하위폴더','회의실 회의록 회의일정 정기회의 화상회의 워크숍','업무위임 인수인계서','밤샘 야근중','빗방울 강수량 강수확률 장맛비 비오는날','이메일 지메일 메일함 메일주소 메일발송','작업완료 검증완료 완료했어 해결했어 해결됐어 마무리 끝냈어 끝났다 끝났어 해결완료']
+aliases.forEach((words,i)=>words.split(' ').forEach(w=>register(w,'scene',i)))
+for(const [id,words] of Object.entries({6:'주의사항',8:'체크리스트',12:'일정표',17:'문서파일',23:'매출액',25:'신용카드 체크카드',26:'전자영수증',31:'전력계통',36:'충전기',44:'코딩',51:'화면설계 화면분할 ui ux',52:'핸드폰',55:'저장경로 설치경로',60:'버전업',61:'포르쉐 벤츠 승용차 스포츠카 전기차 내차 자가용',65:'정비비',66:'자동차엔진',68:'주차장',69:'도로',73:'플레이리스트',75:'구글포토',77:'도서 독서',72:'음원',79:'배경색 배경색상 글자색',80:'두들 캐릭터 일러스트',84:'비오는',85:'폭설량 눈길',96:'구글지도 카카오맵 네이버지도',97:'도로명주소',101:'메일',104:'채팅창 챗지피티',106:'설치링크',109:'수정사항',110:'파일업로드',122:'비교표',126:'데이터분석',135:'정리정돈'}))for(const w of words.split(' '))register(w,'icon',+id)
+const actorRules=[
+ ['담배 흡연 연기뽕뽕',[11,10]],['안경',[9,8]],['기지개 스트레칭',[10,26]],['장난 놀려 놀리기',[13,26,29]],
+ ['음악 노래 플레이리스트',[14,7]],['여행 지도 여정',[23,20]],['오류 버그 에러 디버깅',[17,16,1]],
+ ['메일 편지 발송',[20,1]],['계산 비용 가계부 금액 연봉',[24,12,16]],['그림 디자인 두들 자루두들 캐릭터 시안',[15,29,9]],
+ ['수주성공 축하 해냈어',[19,26]],['배포 출시',[18,3]],['대기 기다려 기다리는 기다리자 마감',[28,6]],
+ ['아이디어 영감',[29,8]],['책 읽어 독서',[22,2]],['설명 알려줘',[12,8]],['야근 새벽',[25,11]],
+ ['검토 확인 분석',[16,2,9]],['고민 생각',[8,9]],['안녕 반가워 반갑다',[26,13]],['마무리 고생했다 수고했다 고생했어 수고했어',[26,19]]]
+actorRules.forEach(([words],i)=>words.split(' ').forEach(w=>register(w,'actor',i)))
+const tail=/^(?:(?:들)?(?:에게서|에게|에서부터|에서는|에서|한테|으로부터|으로써|으로서|으로|부터|까지|처럼|보다|만큼|밖에|마저|조차|이라도|라도|이랑|랑|하고|이라서|라서|이라고|라고|이라는|라는|이란|란|이나|과|와|로|에|만|은|는|이|가|을|를|의|도|나|엔|라|야|아|지|임|요|인데|인데요|입니다|이에요|예요|이다|이야|인가|인가요|일까|일까요|했어|했냐)?(?:까지|부터|만|은|는|도|를|이|요)?|(?:하|해|했|할|한|함|합|되|돼|됐|된|될|됩|됨)(?:다|어|어도|어요|어줘|어봐|어야|었어|었는데|었어요|었어도|었지|었고|었을까|었나|었나요|었지만|었음|지|고|고싶어|게|면|면서|니까|니|자|봐|보자|줘|줘봐|주세요|줄래|볼까|주라|주면|주고|봐줘|서|자고|자마자|는|는데|는데요|려고|세요|기|기로|기가|도록|습니다|니다|나요|냐|을까|라|야|야지|야해|야돼|라니|려면|려는데|요|중|거야|네|네요|잖아|던|더니|길|기전|거나|줄래요|봤어|보니|지마|지말고)?)$/u
+const weak=new Set(['정리','확인','확인해','검색','조회','설명','시간','작성','수정','분석','방법','비교','시작','실행','안내','단계','순서','성공','완료','일정','질문','사람','위치','상태','알려줘','검토','생각','궁금','발송','전송','전달','업무','사업','제거','추가','선택','버전','대화','강조','핵심','설정','테스트','해결'])
+const carCue=/(?:자동차|차량|운전|주행|고속도로|페달|엑셀레이터|모터스포츠|레이싱|서킷|제동|도로교통|국도|교통|고속화|통행|차선|차로|주유|휘발유|연비|주차장|타이어|엔진오일|스포츠카|승용차|포르쉐|bmw|m340i|g21|제로백|시속|km\/h|마력|rpm|정비소|카센터|차계부|(?:^|\s)(?:내차|차)(?:량|가|를|에|는|의|\s|$))/
+const techCue=/(?:서버|인프라|프로그램|소프트웨어|모델|화면|네트워크|코드|버튼|데이터|컴퓨터|브라우저|시스템|스크립트|렌더링|다운로드|업로드|재생|서비스|검색|폴더|파일|디스크|웹사이트|인터넷|처리속도|gpu|cpu|css|js|gpt|api|wcc)/
+function allowed(k,t,ctx,car,tech){
+ if(/^(경로|속도|가속|스프린트|교체|수리|토크|엔진|마력|차고|랩타임|레이스|정비|유지비|오일|도로|주차|휠|서킷)$/.test(k)){
+  if(!car&&(/^(경로|교체|수리|속도|가속|차고|스프린트|토크|레이스)$/.test(k)||tech||/올리브|식용|요리|피부|아로마|샐러드|헤어|식물성|조직|인력|시설|규정|업무|제도|체계|자전거|전동기|기계|설비|건물|보험료/.test(ctx)))return false
+  if(k==='주차'&&/(?:\d+|첫째|둘째|셋째|넷째|마지막)\s*주차/.test(ctx))return false
+  if(k==='도로'&&/도로\s*(?:돌려|가져|줘|가서|넣|내놔|원상|찾|가져와|갖다|되돌|먹|가져가|제자리)/.test(ctx))return false
+ }
+ if(k==='유지비'&&!car&&!/차계부|기름값|자동차보험/.test(ctx))return false
+ if(k==='정비'&&!car&&/재편|정책|조례|법령|문서|행정|재정비/.test(ctx))return false
+ if(k==='비가'&&/비가\s*(?:싸|비싸|들|많|얼마|나와|나가|부족|필요|올랐)/.test(ctx))return false
+ if(/^(눈|눈이|눈길)$/.test(k)&&!/내리|내려|내렸|오나|오니|왔|올까|온다|올지|쌓|적설|폭설|강설|겨울|날씨|빙판|미끄|녹|오고|오는/.test(ctx))return false
+ if(k==='해'&&!/햇빛|일출|일몰|태양|해가\s*(?:뜨|지|떴|진)/.test(ctx))return false
+ if(k==='달'&&!/달빛|보름달|초승달|밤하늘|달이\s*(?:뜨|떴|밝)/.test(ctx))return false
+ if(k==='바람'&&/(?:조치|확인|검토|회신|답변|참고|제출|보고|요청|처리|공유|전달|답장|수정|반영|참조|참석|협조|하기|주시기|바라는|하는)\s*바람|바람에|하길|부탁|요망/.test(ctx)&&!/강풍|불어|불고|불지|풍속|바람이|바람을/.test(ctx))return false
+ if(k==='지도'&&/학생|교사|교수|지도\s*(?:방침|교사|교육|부탁|편달)|학습|진로/.test(ctx))return false
+ if(k==='시각'&&/시각 장애|관점|다른 시각/.test(ctx))return false
+ if(k==='소비'&&/시간|전력|전기|토큰|메모리/.test(ctx))return false
+ if(k==='코드'&&/우편|할인|인증|쿠폰|바코드|qr/.test(ctx))return false
+ if(k==='영감'&&/영감님|영감이야/.test(ctx))return false
+ if(k==='장애'&&/지체|시각|청각|장애인/.test(ctx))return false
+ if(k==='대기'&&/대기\s*(?:오염|환경|질|농도|중의)|미세먼지/.test(ctx))return false
+ if(k==='비드'&&/코로나|covid/.test(ctx))return false
+ if(k==='책'&&/책을?\s*묻/.test(ctx))return false
+ if(k==='수분'&&/수분\s*(?:후|내|전|동안)/.test(ctx))return false
+ if(k==='정리'&&/정리해고/.test(t))return false
+ if(k==='카드'&&/트렐로|trello|칸반|ui|레이아웃|디자인/.test(ctx))return false
+ return true
 }
+function recognize(raw){
+ if(!raw)return {}
+ const text=raw.slice(0,1450).normalize('NFKC').toLowerCase().trim()
+ if(memo.has(text))return memo.get(text)
+ const result=analyzeKorean(text)
+ if(memo.size>=96)memo.delete(memo.keys().next().value)
+ memo.set(text,result);return result
+}
+function analyzeKorean(text){
+ const clean=text.replace(/(?:“[^”]*”|‘[^’]*’|"[^"]*"|'[^']*')\s*(?:라는|이라고|란|이란|같은)\s*(?:단어|예시|표현|문구|글자|키워드|말)/g,' ').replace(/https?:\/\/\S+|\S+@\S+\.\S+|`[^`]*`/g,' ').replace(/[ᄀ-ᇿㄱ-ㅎㅏ-ㅣ]+/gu,' ').replace(/(?:엔진\s+오일|전력\s+계통|고속\s+도로|주유\s+소|플레이\s+리스트|자루\s+두들|오인\s+식|마감\s+일|첨부\s+파일)/g,x=>x.replace(/\s/g,''))
+ const exact=scenes.findIndex(x=>x[5].toLowerCase()===text)
+ if(exact>=0)return {row:scenes[exact]}
+ let best=-1,row,actor,rank=-1
+ function choose(score,r){if(score>best){best=score;row=r}}
+ function art(id){return [catalog[id-1][1],id,0,0,id>=61&&id<=70?4:0]}
+ const clauses=clean.split(/[!?。;\n]|\.(?!\d)/u).map(c=>c.replace(/^.*(?:말고|아니라|아니고|제외하고|빼고|대신에?)(?=\s|$)/u,''))
+ for(let n=0;n<clauses.length;n++){
+  const c=clauses[n].trim().replace(/(?:^|\s)[가-힣a-z0-9]+(?:은|는|이|가)?\s+(?:아닌데|아니야|아닙니다|아니네|아님)(?=\s|$)/gu,' ');if(!c)continue
+  const words=c.match(/[\p{L}\p{N}]+/gu)||[]
+  const weight=Math.min(4,n)
+  const tech=techCue.test(c)
+  if(/(?:수주|낙찰|입찰)(?:에|을|이|을\s*받지)?\s*(?:실패|못|안\s*됐|되지|하지\s*못|취소)|미낙찰|유찰/.test(c)){choose(110,scenes[8]);continue}
+  if(/미완료|미해결|미배포|(?:완료|해결|성공|배포|출시)(?:가|를|이)?\s*(?:전(?:에|이|$|\s)|못|아직|안\s*됐|되지|하지\s*(?:않|말|마|못)|실패|아니|아님)|(?:아직|못|안)\s*(?:완료|해결|성공|배포)/.test(c)){choose(106,scenes[6]);continue}
+  if(/(?:^|\s)(?:해결|완료|성공)(?:했|됐|되었|함|됨|입니다)(?!으면|다면|는지)/.test(c)){choose(101,scenes[29]);actor=actorRules.length-1;rank=100}
+  if(/(?:^|\s)(?:고생했|수고했|마무리하자|마무리해|마무리할|끝내자|마치자|마무리하면)/.test(c)){choose(98,scenes[29]);actor=actorRules.length-1;rank=100}
+  if(/\d+\s*월\s*\d+\s*일/.test(c))choose(47,art(12))
+  if(/\d[\d,.]*\s*(?:억|만)\s*원/.test(c))choose(46,art(21))
+  for(let j=0;j<words.length;j++){
+   const token=words[j]
+   if(token.length>35)continue
+   const next=words[j+1]||'',prev=words[j-1]||''
+   if(/^(?:말고|빼고|제외|아니고|아닌|아니라|필요없|없이|하지마|금지)/.test(next)||/^(?:아닌|제외한)$/.test(prev)||/(?:하지마|하지말고)$/.test(token))continue
+   let match
+   for(let count=Math.min(3,words.length-j);count>=1&&!match;count--){
+    const head=words.slice(j,j+count-1).join(''),w=words[j+count-1]
+    for(let len=Math.min(w.length,14-head.length);len>0;len--){
+     const k=head+w.slice(0,len)
+     if(!lex.has(k)||!tail.test(w.slice(len)))continue
+     if(!allowed(k,token,c,carCue.test(words.slice(Math.max(0,j-3),j+4).join(" ")),tech))break
+     match=k;break
+    }
+   }
+   if(!match)continue
+   const k=match
+   if(/^(수주성공|낙찰|수주완료|완료|성공|해결)$/.test(k)&&/예정|목표|가능성|확률|여부|조건|기원|전략|바라|바람|기대|하면|할까|해야|하자|하고싶|하려면|할수|기다|원해|하고 싶/.test(c)){choose(55,scenes[6]);continue}
+   for(const {type,value} of lex.get(k)){
+    const score=(weak.has(k)?12:40)+Math.min(k.length,7)*2+weight
+    if(type==='actor'){
+     if(score>rank){rank=score;actor=value}
+    }else if(type==='scene'){
+     const bonus=[7,8,12,13,14,21].includes(value)?16:[5,6,22,28].includes(value)?10:0
+     choose(score+12+bonus,scenes[value])
+    }else{
+     const id=value
+     if(id===61)choose(score+9,['자동차',61,62,69,4])
+     else choose(score,art(id))
+    }
+   }
+  }
+ }
+ if(row===scenes[8]||row===scenes[6])actor=undefined
+ if(row===scenes[7])actor=actorRules.findIndex(([w])=>w.startsWith('수주성공'))
+ if(row===scenes[29]&&actor===undefined)actor=actorRules.length-1
+ if(!row&&/ㅋ{3}|ᄏ{3}/.test(text)&&actor===undefined)actor=3
+ return {row,actor}
+}
+function topic(s){return recognize(s).row||null}
 const accent=document.createElement('style')
 accent.textContent=`/* Optional ink details. No layout, font, event or color variable overrides. */
 @media screen {
@@ -564,17 +665,6 @@ function read(n){
  while((t=w.nextNode())&&s.length<1450&&k++<350)if(!t.parentElement.closest(skip))s+=t.data.slice(0,1450)+' '
  return s.replace(/\s+/g,' ').trim().slice(0,1450)
 }
-function topic(s){
- if(!s)return null
- if(/수주 실패|낙찰 실패|낙찰되지|미낙찰|유찰/.test(s))return scenes[8]
- if(/미완료|완료되지|완료 전|해결되지|성공하지/.test(s))return scenes[6]
- if(/자동차|M340i|BMW|차량|포르쉐/i.test(s)&&!/유지비|오일|주유|정비|운전|연비|주행|타이어/.test(s))return ['자동차',61,62,69,4]
- const v=detect(s)
- if(!v)return null
- if(v[0]==='scenes')return scenes[v[1]]
- const id=v[1]+1
- return [catalog[id-1][1],id,0,0,id>=61&&id<=70?4:/정리|분석|요약/.test(s)?2:0]
-}
 function rect(n){const r=n?.getBoundingClientRect();return r&&r.width>1&&r.height>1&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth?r:null}
 let act=-1,moment=1.78,burst=0,eventUntil=0,eventArt=0,eventAct=1,showing=false,frame=0,last=0,work=false,active=false
 let timer=0,poll=0,route='',state='배치 대기 중'
@@ -584,19 +674,18 @@ const positions=new WeakMap()
 let lastPrompt=null,lastSubject='',lastTouch=performance.now(),lastStart=0,turnNo=0,cycleAt=0,cycle=0
 const variants=[[0,8,29,9],[1,15,9],[2,16,12,22],[18,19,3],[4,27],[5,12,23],[6,21,16],[7,10,11]]
 function subjects(s,fallback){
- const rules=[
- [/담배|흡연|연기 뽕/,[11,10]],[/안경/,[9,8]],[/기지개|스트레칭/,[10,26]],[/장난|놀려|ㅋㅋㅋ/,[13,26,29]],
- [/음악|노래|플레이리스트/,[14,7]],[/여행|지도|여정/,[23,20]],[/오류|버그|에러|디버깅/,[17,16,1]],
- [/메일|편지|발송/,[20,1]],[/계산|비용|가계부|금액|연봉/,[24,12,16]],[/그림|디자인|두들|시안/,[15,29,9]],
- [/수주 성공|축하|해냈/,[19,26]],[/배포|출시/,[18,3]],[/대기|기다|마감/,[28,6]],
- [/아이디어|영감/,[29,8]],[/책|읽어|독서/,[22,2]],[/설명|알려줘/,[12,8]],[/야근|새벽/,[25,11]],
- [/검토|확인|분석/,[16,2,9]],[/고민|생각/,[8,9]],[/안녕|반가/,[26,13]]]
- return rules.find(([re])=>re.test(s))?.[1]||variants[fallback]||[8,9,26,12,0]
+ const {actor,row}=recognize(s)
+ const group=row?.[0]
+ if(group==='음악 추천')return [14,7]
+ if(group==='여행 계획')return [23,20]
+ if(group==='장애 분석')return [17,16,1]
+ if(group==='야근')return [25,11]
+ return actorRules[actor]?.[1]||variants[fallback]||[8,9,26,12,0]
 }
 function reaction(msgs,busy){
  const now=performance.now(),hour=new Date().getHours(),night=hour<6||hour>=22
  const prompt=msgs.findLast(n=>n.matches(user))||msgs.at(-1)
- const subject=pref.topic&&prompt?read(prompt).slice(0,600):''
+ const subject=pref.topic&&prompt?read(prompt):''
  if(prompt!==lastPrompt||subject!==lastSubject){
   if(lastPrompt&&prompt!==lastPrompt)turnNo++
   lastPrompt=prompt;lastSubject=subject;lastTouch=now;cycleAt=now;cycle=0
@@ -671,7 +760,7 @@ function layout(){
  timer=0
  if(!active||document.hidden||modal.open)return
  const W=document.documentElement.clientWidth,H=innerHeight
- if(location.pathname!==route){lastPrompt=null;lastSubject="";cycle=turnNo=0;cycleAt=lastTouch=performance.now();clearAll();eventUntil=0;route=location.pathname}
+ if(location.pathname!==route){memo.clear();lastPrompt=null;lastSubject="";cycle=turnNo=0;cycleAt=lastTouch=performance.now();clearAll();eventUntil=0;route=location.pathname}
  state='작은 화면 또는 메뉴 열림'
  const vw=Math.min(W,innerWidth,window.visualViewport?.width||W)
  if(H<260){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
@@ -807,7 +896,7 @@ function layout(){
    add(arts[0],first,0)
    if(!ar||ar.height<140)continue
    const response=topic(read(answer).slice(0,520))
-   if(response&&response[1]!==arts[0]&&!arts.includes(response[1]))arts[2]=response[1]
+   if(scene!==scenes[29]&&response&&response[1]!==arts[0]&&!arts.includes(response[1]))arts[2]=response[1]
    // Fixed spacing, including while streaming. Never scale offsets by answer height.
    const y0=Math.max(first+180,ar.top+125)
    for(let j=Math.max(0,Math.floor((top-y0-55)/360));;j++){
@@ -929,7 +1018,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.3.0')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.3.1')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
