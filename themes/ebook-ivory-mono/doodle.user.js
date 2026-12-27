@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.2.3
+// @version      2.2.4
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -424,7 +424,7 @@ function positionFace(){
  const x=local?inline.left:title.left
  const base=title.top-3*sy
  let height=Math.min(50*sy,base-2,local?inline.height+5*sy:Infinity,(area.right-x-46*sx)*173/295)
- let width=height*295/173,y=base-height
+ let width=height*295/173,y=base-height+Math.min(3,2.5*sy)
  if(!(height>=19&&x>=0&&x+width<=innerWidth))return hideFace('상단 공간 부족')
  for(const i of [.07,.35,.65,.96])for(const j of [.1,.6,.91]){
   const hit=document.elementFromPoint(x+i*width,y+j*height)
@@ -724,7 +724,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.2.3')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.2.4')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
