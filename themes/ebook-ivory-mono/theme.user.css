@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.14
+@version      0.3.15
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -46,9 +46,9 @@
      Reduce cream/yellow cast while retaining the original paper grain, grid,
      New Chat ink highlight and all typography/interactive behavior. */
   :root {
-    --eb-paper: #F2F3F0;
+    --eb-paper: #F2F4F6;
     --eb-panel: #F8F9F7;
-    --eb-rail: #ECEFEE;
+    --eb-rail: #EEF0F2;
     --eb-soft: #E7EBEA;
     --eb-ink: #1F1E1A;
     --eb-secondary: #4C4942;
@@ -1426,9 +1426,9 @@
      Only visual overrides. Clock/Status/Mapper, RUN/DONE, Live Clock and
      underlying ChatGPT controls keep their original JavaScript owners. */
   :root {
-    --eb-paper:#EFF1F2!important;
+    --eb-paper:#F2F4F6!important;
     --eb-panel:#F5F6F6!important;
-    --eb-rail:#E7EAEB!important;
+    --eb-rail:#EEF0F2!important;
     --eb-soft:#E4E8EA!important;
     --eb-ink:#292D30!important;
     --eb-secondary:#535B60!important;
@@ -1448,12 +1448,17 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.14";
+    --ebook-theme-version:"0.3.15";
   }
-  /* Preserve the existing procedural paper-grain SVG and only refine grid pitch. */
+  /* Same cool grey hue on both surfaces. Soften grain below the 22px grid. */
   html body :is(#thread,[data-testid="conversation-panel"],
       [data-testid="conversation-thread"],main,[role="main"]) {
-    background-size:22px 22px,22px 22px,240px 240px!important;
+    background-image:
+      linear-gradient(to right,var(--eb-notebook-grid) 1px,transparent 1px),
+      linear-gradient(to bottom,var(--eb-notebook-grid) 1px,transparent 1px),
+      linear-gradient(rgba(242,244,246,.83),rgba(242,244,246,.83)),
+      var(--eb-classic-paper-grain)!important;
+    background-size:22px 22px,22px 22px,100% 100%,240px 240px!important;
   }
 
   /* '새 채팅' and 'Dot': exactly match the project label size and emphasis. */
@@ -1523,12 +1528,16 @@
      This release is CSS-only; all UI actions and other userscripts remain
      governed by their original owners. */
 
+  /* Preserve the app-shell header hatch and native controls. */
+  html body :is(aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance]){
+    background-color:var(--eb-rail)!important;
+  }
   /* Sidebar remains one continuous e-paper sheet, never a card stack. */
   html body :is(#stage-sidebar,#stage-slideover-sidebar,
     #slate-sidebar,[data-testid="sidebar"]) {
     background-color:var(--eb-rail)!important;
     background-image:
-      linear-gradient(rgba(231,234,235,.88),rgba(231,234,235,.88)),
+      linear-gradient(rgba(238,240,242,.88),rgba(238,240,242,.88)),
       var(--eb-classic-paper-grain)!important;
     background-size:100% 100%,240px 240px!important;
     background-repeat:no-repeat,repeat!important;
