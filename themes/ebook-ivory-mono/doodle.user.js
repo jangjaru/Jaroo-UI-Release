@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.2.1
+// @version      2.2.2
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -371,37 +371,57 @@ function applyInk(){
 // Paint-only add-ons for the existing sidebar and outline. Never replace controls.
 // Reuse the original face, with no circular badge or added interactive element.
 const faceArt='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-111 -94 176 173" fill="none" stroke="#141e36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+JarooDuo.face(0,-4,0,0,false)+'</svg>'
-const portrait='background:transparent url("data:image/svg+xml,'+encodeURIComponent(faceArt)+'") center / contain no-repeat!important;content:""!important;position:absolute!important;pointer-events:none!important;display:block!important;visibility:visible!important;padding:0!important;margin:0!important;border:none!important;box-shadow:none!important;'
-const inkClock=`
-@container jaroo-dashboard (min-width:190px){
- :host(:not([data-jaroo-brand-in-header=true])) .brand-word{position:relative}
- :host(:not([data-jaroo-brand-in-header=true])) .brand-word:has(.jaroo-brand-emblem)::after{
-  ${portrait}width:32px;height:32px;top:0;left:44px
+// Inline artwork in Clock's open shadow, outside the native button and its pseudo-elements.
+const faceNode=vector(faceArt)
+faceNode.setAttribute('aria-hidden','true')
+faceNode.setAttribute('data-jaroo-portrait','true')
+faceNode.style.cssText='position:absolute!important;display:block!important;pointer-events:none!important;user-select:none!important;z-index:4!important;overflow:visible!important;max-width:none!important'
+let faceStatus='위치 확인 중',faceFrame=0
+function hideFace(why){faceNode.remove();faceStatus=why}
+function positionFace(){
+ const clock=document.getElementById('jaroo-clock-overlay-v25'),shadow=clock?.shadowRoot
+ if(!pref.on||!pref.sidebar)return hideFace('꺼짐')
+ if(modal.open)return
+ const title=shadow?.querySelector('.brand-title')?.getBoundingClientRect()
+ if(!title?.width||!title.height||!clock.offsetWidth||!clock.offsetHeight)return hideFace('시계 헤더 대기 중')
+ const area=clock.getBoundingClientRect(),sx=area.width/clock.offsetWidth,sy=area.height/clock.offsetHeight
+ if(!sx||!sy||area.width<130||area.right<0||area.left>=innerWidth||title.top<20||title.top>=innerHeight)return hideFace('사이드바 접힘 또는 여백 부족')
+ const logo=document.querySelector('[data-jaroo-brand-header="true"]')
+ const inline=shadow.querySelector('.jaroo-brand-emblem')?.getBoundingClientRect()
+ let right,cy,size
+ if(inline?.width&&inline.height){
+  right=inline.right;cy=inline.top+inline.height/2;size=inline.height
+ }else if(logo?.offsetWidth&&logo.offsetHeight){
+  const z=logo.getBoundingClientRect(),cs=getComputedStyle(logo)
+  const px=k=>parseFloat(cs.getPropertyValue('--jaroo-emblem-'+k))
+  const ax=z.width/logo.offsetWidth,ay=z.height/logo.offsetHeight
+  size=px('h')*ay
+  right=z.left+(logo.clientLeft+px('x')+px('w'))*ax
+  cy=z.top+(logo.clientTop+px('y'))*ay+size/2
  }
-}`
-const inkSide=`
-@media screen{
-html body [data-jaroo-brand-source="v3"][data-jaroo-brand-header="true"]::before{
- ${portrait}
- left:calc(var(--jaroo-emblem-x) + var(--jaroo-emblem-w) * 1.38)!important;
- top:var(--jaroo-emblem-y)!important;width:var(--jaroo-emblem-w)!important;height:var(--jaroo-emblem-h)!important;
- z-index:1!important
-}}`
-function freeHeader(clock){
- if(!clock||clock.getBoundingClientRect().width<175||!clock.hasAttribute('data-jaroo-brand-in-header'))return false
- const logo=document.querySelector('[data-jaroo-brand-source="v3"][data-jaroo-brand-header="true"]')
- if(!logo||!logo.offsetWidth||!logo.offsetHeight)return false
- const b=logo.getBoundingClientRect(),cs=getComputedStyle(logo),sx=b.width/logo.offsetWidth,sy=b.height/logo.offsetHeight
- const px=k=>parseFloat(cs.getPropertyValue('--jaroo-emblem-'+k))
- const w=px('w')*sx,h=px('h')*sy,x=b.left+(logo.clientLeft+px('x'))*sx+1.38*w,y=b.top+(logo.clientTop+px('y'))*sy
- const title=clock.shadowRoot?.querySelector('.brand-title')?.getBoundingClientRect()
- if(!title||!(w>=18&&h>=18&&x>=title.left&&x+w+60<title.right&&y>=0&&y+h<=title.top+1))return false
- for(const i of [.05,.5,.95])for(const j of [.1,.5,.9]){
-  const e=document.elementFromPoint(x+i*w,y+j*h)
-  if(!e)return false
-  if(e!==logo&&!logo.contains(e)&&e.closest('button,a,[role=button],input,svg,img'))return false
+ if(!Number.isFinite(right+cy+size)||size<16||Math.abs(right-title.left)>65||cy>title.top||cy<title.top-64){
+  size=Math.min(32*sx,title.top-6);right=title.left+size;cy=title.top-6-size/2
  }
- return true
+ size=Math.min(36*sx,size+4*sx,(title.top-cy-2)*2,cy*2)
+ const x=right+Math.max(7,9*sx),y=cy-size/2
+ if(!(size>=18&&x>=area.left&&x+size+50<=area.right&&y>=0))return hideFace('로고 옆 공간 부족')
+ // Empty padding inside the wide brand button is safe. Never cover another control.
+ for(const i of [.05,.5,.95])for(const j of [.08,.5,.92]){
+  const hit=document.elementFromPoint(x+i*size,y+j*size)
+  if(!hit||hit.closest('[role=menu],[role=dialog]'))return hideFace('헤더 가려짐')
+  if(hit===clock||hit===logo||logo?.contains(hit))continue
+  if(hit.closest('button,a,[role=button],input,svg,img'))return hideFace('다른 버튼과 겹침')
+ }
+ const pos=[(x-area.left)/sx-clock.clientLeft,(y-area.top)/sy-clock.clientTop,size/sx,size/sy]
+ for(const [i,key] of ['left','top','width','height'].entries()){
+  const val=pos[i].toFixed(2)+'px'
+  if(faceNode.style.getPropertyValue(key)!==val)faceNode.style.setProperty(key,val,'important')
+ }
+ if(faceNode.parentNode!==shadow)shadow.append(faceNode)
+ faceStatus='표시 위치 확보 · '+Math.round(size)+'px'
+}
+function refreshFace(){
+ if(!faceFrame&&pref.on&&pref.sidebar&&!document.hidden)faceFrame=requestAnimationFrame(()=>{faceFrame=0;positionFace()})
 }
 const inkSearch=`
 @media screen{
@@ -415,9 +435,7 @@ function dress(key,target,enabled,css){
  if(target&&enabled){const sheet=document.createElement('style');sheet.textContent=css;target.append(sheet);skins.set(key,sheet)}
 }
 function panels(){
- const clock=document.getElementById('jaroo-clock-overlay-v25')
- dress('sidebar',document.head,pref.on&&pref.sidebar&&freeHeader(clock),inkSide)
- dress('clock',clock?.shadowRoot,pref.on&&pref.sidebar,inkClock)
+ positionFace()
  dress('search',document.querySelector('[data-ebook-outline-host]')?.shadowRoot,pref.on&&pref.searchPanel,inkSearch)
 }
 
@@ -611,7 +629,7 @@ function layout(){
  slots.forEach((n,j)=>{if(!taken.has(j))clearSlot(n)})
 }
 function schedule(ms=125){if(!active||scrollFrame||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
-function resize(){if(!active)return;layer.hidden=true;clearAll();clearTimeout(timer);timer=0;schedule(60)}
+function resize(){if(!active)return;refreshFace();layer.hidden=true;clearAll();clearTimeout(timer);timer=0;schedule(60)}
 function event(id,n,ms=1800){
  if(!active||!pref.events||modal.open)return
  eventArt=id;eventAct=n;eventUntil=performance.now()+ms;burst=1;schedule(10)
@@ -646,6 +664,7 @@ const obs=new MutationObserver(records=>{
  }
 })
 function scroll(){
+ if(!modal.open)refreshFace()
  if(!active||document.hidden||modal.open||scrollFrame)return
  clearTimeout(timer);timer=0
  scrollFrame=requestAnimationFrame(()=>{
@@ -681,9 +700,9 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.2.1')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.2.2')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
- el('div',modal,pref.on?state:'두들 꺼짐','note')
+ el('div',modal,(pref.on?state:'두들 꺼짐')+' · 로고 옆 자루 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
  let r=row()
  for(const [k,s] of Object.entries({on:'두들 켜기',ink:'대화 꾸미기',sidebar:'로고 옆 자루',searchPanel:'Search 밑줄',duo:'자루와 아이',topic:'대화 반응',events:'동작 반응',idle:'대기 두들'})){
