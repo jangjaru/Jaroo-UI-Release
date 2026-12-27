@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo E-book · Ivory Mono
 @namespace    jaroo.theme.ebook.ivory-mono
-@version      0.3.16
+@version      0.3.17
 @description  E-book Editorial Notebook with Pretendard Variable reading text, IBM Plex Mono metadata and paper grid.
 @author       Jaroo Design Team
 @license      UNLICENSED
@@ -1448,7 +1448,7 @@
     --eb-composer-single-stroke:2.5px solid #303438!important;
     --eb-quick-nav-size:var(--eb-project-optical-size,16px)!important;
     --eb-marker-yellow:#F2D778!important;
-    --ebook-theme-version:"0.3.16";
+    --ebook-theme-version:"0.3.17";
   }
   /* Shared cool grey and grain strength. Keep the 22px grid above the grain. */
   html body :is(#thread,[data-testid="conversation-panel"],
@@ -1637,11 +1637,12 @@
     --eb-project-mark-assistant:#D7E9FF;
     --eb-project-mark-philosophy:#DDE0E2;
   }
-  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,
-    [data-testid="sidebar"],aside)[data-ebook-sidebar-seam="true"] {
-    box-shadow:3px 0 7px -4px rgba(39,47,54,.20),
-      inset -1px 0 0 rgba(255,255,255,.64),
-      inset -4px 0 7px -7px rgba(39,47,54,.15)!important;
+  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-ebook-sidebar-seam="true"]) {
+    border-inline-end:1px solid #303438!important;
+    box-shadow:none!important;
+  }
+  html body :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-ebook-sidebar-seam="true"]) :is(#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"],aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-ebook-sidebar-seam="true"]) {
+    border-inline-end:0!important;
   }
 
   /* Shade the existing segmented control in its native header location.
