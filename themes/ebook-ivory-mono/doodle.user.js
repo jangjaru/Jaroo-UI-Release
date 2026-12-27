@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.1.1
+// @version      2.2.0
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -25,7 +25,7 @@ style.textContent=`
 :host{all:initial!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:19!important;contain:strict!important;display:block!important;color:#192546!important;font:14px/1.45 system-ui,sans-serif!important}
 *{box-sizing:border-box}[hidden]{display:none!important}svg{display:block;width:100%;height:100%;overflow:visible}
 .slot{position:absolute;pointer-events:none;user-select:none;overflow:clip;contain:paint}
-@media(max-width:1220px){.slot{display:none!important}}
+
 @media(max-width:1360px){.slot:first-child{display:none!important}}text{font-family:"Segoe Print",system-ui,sans-serif;font-weight:600}
 dialog{background:#f7f9fa;color:#192546;margin:auto;width:min(820px,94vw);max-height:90vh;padding:18px 20px;border:2px solid;border-radius:16px;pointer-events:auto;box-shadow:4px 5px #192546;overscroll-behavior:contain}
 dialog::backdrop{background:#12223760}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}header{justify-content:space-between;font-size:17px}button,input,select{font:inherit;color:inherit;border:1px solid #aab5c0;background:#fff;padding:6px 10px;border-radius:8px}button,select{cursor:pointer}button:hover,button.active{background:#87f3d4;border-color:#192546}label{display:inline-flex;align-items:center;gap:5px}input{accent-color:#154c46;max-width:100%}
@@ -371,7 +371,110 @@ function applyInk(){
  if(pref.on&&pref.ink){if(!accent.isConnected)(document.head||document.documentElement).append(accent)}
  else accent.remove()
 }
-const defaults={ink:true,idle:true,on:true,duo:true,topic:true,events:true,count:3,size:100,speed:1,motion:paused?0:1}
+// Paint-only add-ons for the existing sidebar and outline. Never replace controls.
+const artURL=id=>'url("data:image/svg+xml,'+encodeURIComponent(svgOf(id).outerHTML.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '))+'")'
+const inkSide=`
+@media screen {
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid="sidebar"],#sidebar-header + nav,aside:has(a[href*="/c/"])) {
+ background-image:radial-gradient(circle,#141e3610 .8px,transparent .9px)!important;background-size:14px 14px!important;
+}
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"],a[href="/"],a[href="/images"],a[href="/library"],a[href="/apps"],a[href="/gpts"],[data-app-action-sidebar-project-row]){
+ border-radius:7px 12px 9px 6px!important
+}
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"],a[href="/"],a[href="/images"],a[href="/library"],a[href="/apps"],a[href="/gpts"],[data-app-action-sidebar-project-row]):hover{
+ box-shadow:inset 0 -3px #65f5c488,inset 0 0 0 1px #141e3644!important
+}
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href*="/c/"][aria-current=page],a[href*="/c/"][data-jaroo-selected=true],[data-jaroo-selected=true] a[href*="/c/"]){
+ box-shadow:inset 4px 0 #65f5c4,inset 0 0 0 1.4px #141e36b0,1px 2px 0 #141e3624!important;
+ background-image:linear-gradient(100deg,#65f5c435,transparent 82%)!important
+}
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(h2,h3,[role=heading]):not(:has(button)){
+ text-decoration:underline #65f5c47d .29em!important;text-underline-offset:.04em!important;text-decoration-skip-ink:none!important
+}
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) a[href="/"]:not(:has([role=img])):hover{
+ background-image:${artURL(78)}!important;background-position:right 12px center!important;background-size:30px auto!important;background-repeat:no-repeat!important
+}
+html body :is(#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav) :is(a[href="/images"],a[href="/library"],a[href="/apps"],a[href="/gpts"],a[href="/"]) svg:first-child{
+ filter:drop-shadow(1px 1px 0 #65f5c496)
+}
+}`
+const inkClock=`
+@media screen {
+:host .fallback-brand{border-bottom-color:#192546!important;box-shadow:0 2px #19254616}
+:host .brand-title{color:#192546!important}
+:host .brand-title span:last-child{background:linear-gradient(178deg,transparent 62%,#65f5c46b 65% 89%,transparent 92%)}
+:host .brand-subtitle{letter-spacing:.08em}
+:host .ebook-time-toggle:hover,:host .life-setup-toggle:hover,:host .weather-line:hover{box-shadow:inset 0 -4px #65f5c485!important}
+:host .life-marker::before{background:#192546!important;transform:rotate(-1deg)}
+:host .life-marker{filter:drop-shadow(1px 2px 0 #65f5c494)}
+:host .life-setup-toggle,:host .life-setup button,:host .weather-setup button{border-radius:5px 7px 4px 6px!important;box-shadow:1px 1px #19254668;border-color:#19254699!important}
+:host :is(.life-setup,.weather-setup) :is(input,select){border-radius:6px!important;box-shadow:inset 0 -2px #65f5c469}
+:host .life-card{--stripe:#65f5c4}
+:host .life-card.work{--stripe:#83caff}
+:host .life-card.after{--stripe:#b8a3ff}
+:host .life-label{background:linear-gradient(178deg,transparent 61%,color-mix(in srgb,var(--stripe) 40%,transparent) 66% 89%,transparent 93%);background-size:3.3em 100%;background-repeat:no-repeat}
+:host :is(.career-bar,.life-bar){box-shadow:0 0 0 1px #19254645!important}
+:host :is(.career-bar-fill,.life-bar-fill){background:repeating-linear-gradient(120deg,transparent 0 5px,#1925463b 5px 6.5px),var(--stripe,#65f5c4)!important;box-shadow:inset 0 -1px #19254666!important}
+:host .life-progress-stat strong{background:linear-gradient(177deg,transparent 68%,#b8a3ff50 70% 90%,transparent 92%)}
+:host .life-progress-stat.remaining strong,:host .date-main{background:linear-gradient(177deg,transparent 68%,#65f5c454 70% 90%,transparent 92%)}
+:host .digital-time{filter:drop-shadow(1px 1px 0 #65f5c471)}
+:host .jaroo-center .run{--jd-tab:#83caff}
+:host .jaroo-center .done{--jd-tab:#65f5c4}
+:host .jaroo-center :is(.run,.done) .jaroo-top-badge{border-radius:7px 9px 5px 8px!important;box-shadow:inset 0 0 0 1px #19254665,inset 0 -3px var(--jd-tab)!important}
+:host .jaroo-center :is(.run,.done)[data-active=true] .jaroo-top-badge{box-shadow:inset 0 0 0 1.6px #192546,inset 0 -4px var(--jd-tab)!important}
+:host .jaroo-center .jaroo-top-word{background:linear-gradient(176deg,transparent 60%,color-mix(in srgb,var(--jd-tab) 55%,transparent) 63% 91%,transparent 95%)}
+:host .jaroo-mode-switch[aria-pressed=true] .jaroo-mode-track{background:#65f5c4!important;box-shadow:inset 0 0 0 1px #192546!important}
+:host .jaroo-focus-header strong{background:linear-gradient(transparent 60%,#65f5c478 60% 93%,transparent 93%)}
+@container jaroo-dashboard (min-width:245px){
+ :host .life-title .life-marker::after,:host .life-progress-title .life-marker::after{
+  content:"";position:absolute;left:calc(100% + 9px);width:36px;height:26px;top:50%;transform:translateY(-50%);background:${artURL(98)} no-repeat center/contain;pointer-events:none}
+ :host .life-progress-title .life-marker::after{background-image:${artURL(144)}}
+}
+@container jaroo-dashboard (min-width:280px){
+ :host .brand-subtitle{position:relative}
+ :host .brand-subtitle::after{content:"";width:44px;height:24px;position:absolute;bottom:-5px;left:calc(100% + 7px);background:${artURL(102)} no-repeat center/contain;pointer-events:none}
+}
+}`
+const inkSearch=`
+@media screen {
+:host .toggle{border-radius:19px 14px 18px 13px!important;border-color:#192546!important;box-shadow:2px 2px #192546!important}
+:host .toggle-label{background:linear-gradient(177deg,transparent 54%,#65f5c4a8 57% 85%,transparent 89%)}
+:host .toggle[aria-expanded=true]{box-shadow:2px 3px #65f5c4!important}
+:host .toggle .outline-menu-icon{filter:drop-shadow(1px 1px #65f5c4)}
+:host .panel{border-color:#192546!important;box-shadow:1px 1px 0 1px #192546,4px 5px #19254638,0 8px 26px #19254619!important;border-radius:13px 17px 11px 14px!important}
+:host .head{background-image:radial-gradient(circle,#19254615 .8px,transparent 1px);background-size:12px 12px;border-bottom-color:#19254666!important}
+:host .title{color:#192546!important;font-size:clamp(16px,5.4vw,20px)!important;letter-spacing:-.035em!important;padding-right:43px;background:${artURL(58)} right center/41px 28px no-repeat,linear-gradient(177deg,transparent 58%,#65f5c490 61% 86%,transparent 90%) left bottom/7.3em 100% no-repeat}
+:host .search{border-color:#192546a6!important;border-radius:9px 7px 10px 6px!important;box-shadow:1px 2px #19254655!important}
+:host .search:focus{outline-color:#192546!important;box-shadow:2px 4px #65f5c4!important}
+:host .position:not(:disabled):hover{text-decoration:underline #65f5c4 3px;text-underline-offset:1px}
+:host .question{border-top-style:dashed!important}
+:host .entry .index{color:#192546!important;font-weight:650!important;background:linear-gradient(175deg,transparent 32%,#83caff65 34% 87%,transparent 90%)}
+:host .entry:nth-child(3n+2) .index{background-image:linear-gradient(175deg,transparent 32%,#ff9fcc70 34% 87%,transparent 90%)}
+:host .entry:nth-child(3n) .index{background-image:linear-gradient(175deg,transparent 32%,#d9ff8399 34% 87%,transparent 90%)}
+:host .entry[aria-current=location]{border-radius:7px 10px 6px 8px!important;box-shadow:inset 4px 0 #65f5c4,inset 0 0 0 1.4px #192546!important;background-image:linear-gradient(100deg,#65f5c42b,transparent)!important}
+:host .entry:not([aria-current]):hover{box-shadow:inset 3px 0 #83caff!important}
+:host .entry .label mark{background:#ffe17d!important;border-radius:3px 1px 4px 2px!important}
+:host .settings summary{background:${artURL(56)} right 12px center/33px auto no-repeat}
+:host .settings[open] summary{box-shadow:inset 0 -2px #65f5c486}
+:host .rescan{background:linear-gradient(177deg,transparent 53%,#65f5c473 57% 85%,transparent 89%);text-decoration:none!important}
+:host .rescan:hover{box-shadow:inset 0 -2px #192546}
+}
+@media(prefers-reduced-motion:no-preference){:host .toggle:hover .outline-menu-icon{transform:rotate(-12deg) scale(1.09)}}
+`
+const skins=new Map()
+function dress(key,target,enabled,css){
+ const old=skins.get(key)
+ if(old&&old.parentNode===target&&target&&enabled)return
+ if(old){old.remove();skins.delete(key)}
+ if(target&&enabled){const sheet=document.createElement('style');sheet.textContent=css;target.append(sheet);skins.set(key,sheet)}
+}
+function panels(){
+ dress('sidebar',document.head,pref.on&&pref.sidebar,inkSide)
+ dress('clock',document.getElementById('jaroo-clock-overlay-v25')?.shadowRoot,pref.on&&pref.sidebar,inkClock)
+ dress('search',document.querySelector('[data-ebook-outline-host]')?.shadowRoot,pref.on&&pref.searchPanel,inkSearch)
+}
+
+const defaults={sidebar:true,searchPanel:true,ink:true,idle:true,on:true,duo:true,topic:true,events:true,count:3,size:100,speed:1,motion:paused?0:1}
 const storeKey='doodle-settings-2'
 let pref={...defaults,...(typeof GM_getValue==='function'?GM_getValue(storeKey,{}):{})}
 const one=(s,p=document)=>p.querySelector(s),all=(s,p=document)=>Array.from(p.querySelectorAll(s))
@@ -428,13 +531,12 @@ function layout(){
  if(location.pathname!==route){clearAll();eventUntil=0;route=location.pathname}
  state='작은 화면 또는 메뉴 열림'
  const vw=Math.min(W,innerWidth,window.visualViewport?.width||W)
- if(vw<=1220||H<350){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
+ if(H<260){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
  if(all('dialog[open],[aria-modal=true]:not([hidden]),[role=menu]').some(n=>rect(n)&&n.getAttribute('aria-hidden')!=='true'&&getComputedStyle(n).visibility!=='hidden')){clearAll();return}
  const edit=one(editor),comp=one('#composer-background,[data-testid="composer"]')||edit?.closest('form')||edit
  let cr=rect(comp)||rect(edit)
  const main=edit?.closest('main,[role=main]')||one('main,[role=main]')||one(region)
  const mr=rect(main)
- if(mr&&mr.width<850){state='분할 화면 · 여백 그림 숨김';clearAll();return}
  if(!mr){state='대화 영역을 찾는 중';clearAll();return}
  if(cr&&cr.width>mr.width*.9&&rect(edit)?.width>300)cr=rect(edit)
  if(cr&&cr.width<Math.min(420,mr.width*.5))cr=null
@@ -445,8 +547,9 @@ function layout(){
  let L=Math.max(mr.left,0),R=Math.min(mr.right,vw)
  const protectedRects=[]
  for(const e of edges){
-  const b=rect(e);if(!b||b.height<60||b.width<70||b.bottom<top||b.top>bottom)continue
+  const b=rect(e);if(!b||b.bottom<top||b.top>bottom)continue
   protectedRects.push(b)
+  if(b.height<60||b.width<70)continue
   if(b.right<=L||b.left>=R)continue
   if(b.right<=(L+R)/2)L=Math.max(L,b.right)
   else if(b.left>=(L+R)/2)R=Math.min(R,b.left)
@@ -476,11 +579,10 @@ function layout(){
  }
  track([main,comp,...edges,...visible.slice(0,5),...anchors])
  // A short right-aligned user bubble cannot define the whole reading column.
- const half=Math.min(380,mr.width*.37),cx=cr?(cr.left+cr.right)/2:(mr.left+mr.right)/2
+ const half=cr?cr.width/2:Math.min(380,mr.width*.37),cx=cr?(cr.left+cr.right)/2:(mr.left+mr.right)/2
  a=Math.min(a,cx-half);b=Math.max(b,cx+half)
- if(R-L<850){state='분할 화면 · 가용 폭 '+Math.max(0,Math.floor(R-L))+'px · 여백 그림 숨김';clearAll();return}
  state='대화 또는 입력창의 여백 확인 중'
- if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R-L<320){clearAll();return}
+ if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){clearAll();return}
  // Choose a real message at the reading line. Keep the geometry in message coordinates.
  const reading=top+(bottom-top)*.43
  const distance=n=>{const r=boxes.get(n);return Math.max(0,r.top-reading,reading-r.bottom)}
@@ -514,14 +616,17 @@ function layout(){
  const flash=liveTurn&&pref.events&&performance.now()<eventUntil
  const ids=pref.topic&&pick?pick.slice(1,4).filter(Boolean).slice(0,pref.count):[]
  if(pref.events&&(flash||busy&&liveTurn))ids.unshift(flash?eventArt:71)
- const lanes=[{l:L+17,r:a-21},{l:b+21,r:R-17}].map((v,i)=>({...v,i,w:v.r-v.l,used:[]}))
  const compact=vw<=1360||R-L<1100
- if(compact||Math.max(...lanes.map(l=>l.w))<165)ids.splice(1)
+ const outerGap=compact?9:17,innerGap=compact?13:21,minArt=compact?32:56
+ const lanes=[{l:L+outerGap,r:a-innerGap},{l:b+innerGap,r:R-outerGap}].map((v,i)=>({...v,i,w:Math.floor(v.r-v.l),used:[]}))
+ if(compact)ids.splice(lanes.filter(l=>l.w>=minArt).length)
+ else if(Math.max(...lanes.map(l=>l.w))<165)ids.splice(1)
  const taken=new Set(),middle=at(.45)
  function place(i,id,l,w,y){
   const x=i===0?(l.l+l.r-w)/2:l.i?l.l:l.r-w,h=w*.64
-  if(x<L+12||x+w>R-12||!(x+w<=a-18||x>=b+18))return false
-  if(protectedRects.some(t=>x+w+12>t.left&&x-12<t.right&&y+h/2+12>t.top&&y-h/2-12<t.bottom))return false
+  if(x<L+outerGap-1||x+w>R-outerGap+1||!(x+w<=a-innerGap+1||x>=b+innerGap-1))return false
+  const guard=compact?8:12
+  if(protectedRects.some(t=>x+w+guard>t.left&&x-guard<t.right&&y+h/2+guard>t.top&&y-h/2-guard<t.bottom))return false
   if(y-h/2<top||y+h/2>bottom||l.used.some(([cy,ch])=>Math.abs(y-cy)<(ch+h)/2+23))return false
   for(let dx of [.06,.5,.94])for(let dy of [-.44,0,.44]){
    const e=document.elementFromPoint(x+dx*w,y+dy*h)
@@ -542,8 +647,9 @@ function layout(){
   if(i>4)break
   const target=[0,.48,.16,.82,.32][i]
   outer:for(const l of [lanes[i%2],lanes[1-i%2]]){
-   const width=Math.min(l.w,compact?68:160,(i===1?129:98)*pref.size/100)
-   if(width<56)continue
+   if(compact&&l.used.length)continue
+   const width=compact?Math.min(l.w,68,Math.round((i===1?60:50)*pref.size/100)):Math.min(l.w,160,(i===1?129:98)*pref.size/100)
+   if(width<minArt)continue
    if(place(i,id,l,width,at(target))){i++;break outer}
   }
  }
@@ -551,10 +657,10 @@ function layout(){
  // Validate the painted geometry as well as the requested CSS coordinates.
  for(const j of taken){
   const t=slots[j].getBoundingClientRect()
-  if(!t.width||t.left<L+10||t.right>R-10||!(t.right<=a-14||t.left>=b+14)||t.top<top-2||t.bottom>bottom+2)taken.delete(j)
+  if(!t.width||t.left<L+outerGap-2||t.right>R-outerGap+2||!(t.right<=a-innerGap+2||t.left>=b+innerGap-2)||t.top<top-2||t.bottom>bottom+2)taken.delete(j)
  }
  const free=lanes.map(l=>Math.max(0,Math.floor(l.w)))
- state='왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||ids.length?'안전한 여백 부족':'표시할 그림 없음'))
+ state=(compact?'소형 · ':'')+'왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||ids.length?'안전한 여백 부족':'표시할 그림 없음'))
  slots.forEach((n,j)=>{if(!taken.has(j))clearSlot(n)})
 }
 function schedule(ms=125){if(!active||scrollFrame||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
@@ -602,7 +708,7 @@ function scroll(){
  })
 }
 function apply(){
- cancelAnimationFrame(scrollFrame);scrollFrame=0;applyInk()
+ cancelAnimationFrame(scrollFrame);scrollFrame=0;applyInk();panels()
  clearTimeout(timer);timer=0;clearInterval(poll);obs.disconnect();track([]);clearAll()
  eventUntil=0;active=!!pref.on;if(!active)state='두들 꺼짐';muted=!active;rate=pref.speed;paused=!pref.motion;energy=pref.motion===2?2:1
  for(let [node,type,fn] of [[window.visualViewport||window,'resize',resize],[window,'resize',resize],[document,'scroll',scroll],[document,'input',input],[document,'click',click]]){
@@ -611,7 +717,7 @@ function apply(){
  }
  if(active){
   obs.observe(document.body,{subtree:true,childList:true,characterData:true})
-  poll=setInterval(()=>schedule(0),850);schedule(0)
+  poll=setInterval(()=>{panels();schedule(0)},850);schedule(0)
  }
  sync();animate()
 }
@@ -628,12 +734,12 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.1.1')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.2.0')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,pref.on?state:'두들 꺼짐','note')
  const row=()=>el('div',modal,null,'row')
  let r=row()
- for(const [k,s] of Object.entries({on:'두들 켜기',ink:'화면 꾸미기',duo:'자루와 아이',topic:'대화 반응',events:'동작 반응',idle:'대기 두들'})){
+ for(const [k,s] of Object.entries({on:'두들 켜기',ink:'대화 꾸미기',sidebar:'사이드바',searchPanel:'Search',duo:'자루와 아이',topic:'대화 반응',events:'동작 반응',idle:'대기 두들'})){
   const l=el('label',r),n=el('input',l);n.type='checkbox';n.checked=pref[k];l.append(s)
   n.onchange=()=>{pref[k]=n.checked;save()}
  }
