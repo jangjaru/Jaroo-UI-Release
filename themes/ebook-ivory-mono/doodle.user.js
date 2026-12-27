@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.2.5
+// @version      2.3.0
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -26,7 +26,7 @@ style.textContent=`
 *{box-sizing:border-box}[hidden]{display:none!important}svg{display:block;width:100%;height:100%;overflow:visible}
 .slot{position:absolute;pointer-events:none;user-select:none;overflow:clip;contain:paint}
 
-@media(max-width:1360px){.slot:first-child{display:none!important}}text{font-family:"Segoe Print",system-ui,sans-serif;font-weight:600}
+@media(max-width:1360px){.stage{display:none!important}}text{font-family:"Segoe Print",system-ui,sans-serif;font-weight:600}
 dialog{background:#f7f9fa;color:#192546;margin:auto;width:min(820px,94vw);max-height:90vh;padding:18px 20px;border:2px solid;border-radius:16px;pointer-events:auto;box-shadow:4px 5px #192546;overscroll-behavior:contain}
 dialog::backdrop{background:#12223760}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}header{justify-content:space-between;font-size:17px}button,input,select{font:inherit;color:inherit;border:1px solid #aab5c0;background:#fff;padding:6px 10px;border-radius:8px}button,select{cursor:pointer}button:hover,button.active{background:#87f3d4;border-color:#192546}label{display:inline-flex;align-items:center;gap:5px}input{accent-color:#154c46;max-width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:32vh;overflow:auto;padding:4px}.grid svg{height:53px}.grid button{font-size:12px;padding:6px 2px}
@@ -34,6 +34,7 @@ dialog::backdrop{background:#12223760}header,.row{display:flex;align-items:cente
 @media print{ :host{display:none!important} }`
 const layer=el('div',root);layer.setAttribute('aria-hidden','true')
 const slots=Array.from({length:5},()=>el('div',layer,null,'slot')),cast=slots[0],modal=el('dialog',root)
+root.insertBefore(cast,layer);cast.classList.add("stage");cast.hidden=true
 document.documentElement.append(host)
 // Only parse the packaged vector templates. Never interpolate message text into markup.
 function vector(markup){
@@ -95,9 +96,10 @@ for(let i of [1,0]){let move=(7+10*r)*si(16*t+i*3)
 b+=g(p('M-90 52Q-23 -78 16 -14Q37 -11 27 47L-89 64',paper,0)+p('M-90 44Q-51 -27 -10 -24M-74 52Q-52 4 1 -24M-57 58Q-21 -17 6 -12M-15 49Q-12 9 10 -6M20 55Q12 26 29 0M22 52L-66 68','none',4)+p('M22 3Q63 -37 84 -20Q116 -5 123 23Q125 41 113 38Q103 51 96 40Q90 54 78 43Q59 24 53 34Q37 48 18 38Q10 21 22 3Z',paper)+p('M81 -9Q112 7 112 34M74 8Q94 24 96 40M53 30Q66 18 80 41M27 7L60 -18Q84 -35 115 10M30 40Q48 45 58 33','none',3.6),i?387:234,i?317:332+move,i?move*.65:-3+move*.34,i?.82:1)}
 return b}
 function cup(t,level=0){return p('M-42 -56L42 -54L31 35L-31 37Z',paper)+p('M-46 -49L-45 -63L-36 -66L-30 -75Q2 -81 34 -74L36 -65L44 -64L47 -51Z',ink)+p('M-40 -56L41 -58M-33 -68Q-4 -75 31 -70','none',2.5,paper)+p('M-46 3Q-45 -25 -10 -38Q8 -43 10 -33L4 -26Q29 -29 22 -11Q35 1 14 10Q30 16 8 29L-12 49Q-47 69 -46 3Z',paper)+p('M-19 -21Q-2 -29 9 -26M-9 -2Q6 -12 19 -10M-2 14L15 9M-9 31L10 23','none',4)+p('M-9 -92C'+(41+si(t*4)*14)+' -140 -66 -106 -15 -155','none',3.2)}
-function coffee(t,r,look,blink){let a=p('M66 398Q41 393 87 302Q124 228 243 193L344 180Q505 198 538 315Q557 345 524 401L365 406L234 401Z',paper)+p('M184 395L206 327M236 383L377 269L319 387M347 381L493 246Q557 307 525 391M360 367L434 322M494 300L397 392M86 384Q109 332 149 330M74 394Q51 383 100 294','none',3.5)
+function coffee(t,r,look,blink,free=false,angle=0,sleep=false){let a=p('M66 398Q41 393 87 302Q124 228 243 193L344 180Q505 198 538 315Q557 345 524 401L365 406L234 401Z',paper)+p('M184 395L206 327M236 383L377 269L319 387M347 381L493 246Q557 307 525 391M360 367L434 322M494 300L397 392M86 384Q109 332 149 330M74 394Q51 383 100 294','none',3.5)
 a+=p('M246 188Q219 243 278 239Q341 234 349 188L324 158Z',paper)+p('M244 211L256 207M256 230L263 217M273 237L278 222M292 232L295 217M311 225L315 205M324 212L332 196','none',3)
-a+=g(face(t,0,look,r,blink),302,146+si(3*t)*2,-14+si(t*3)*2-12*r)
+a+=g(face(t,0,look,r,blink||sleep),302,146+si(3*t)*2,free?angle:-14+si(t*3)*2-12*r)
+if(free)return a
 return a+g(cup(t),167+15*si(t*2),324-10*si(t*2)-25*r,-4+si(t*3)*3+18*r)}
 function chin(t,r,look,blink){return p('M44 401Q2 349 46 269Q62 221 140 195L254 185Q389 186 418 345L407 396Z',paper)+p('M210 200Q221 270 279 226L292 178Z',paper)+g(face(t,0,look,r,blink),235,154+2*si(t*2),-15+si(t*3)*2-7*r)+p('M166 265Q77 235 102 183Q113 155 126 178Q140 143 149 173Q162 152 167 192Q179 210 196 209Q224 218 201 271Z',paper)+p('M121 210Q113 190 128 171M146 172L145 207M165 177L165 202M100 185Q78 227 119 243','none',4)+p('M56 398Q16 370 45 321L135 253L210 271Q226 296 178 398',paper)+p('M67 361Q80 326 142 255M47 327L115 280M194 353Q254 340 285 356L361 339M215 394L228 351M285 350Q298 312 363 276M268 339L308 258M374 253Q425 321 410 378','none',3.6)}
 function pageSheet(j){return p('M-80 -4L53 -17L81 0L-42 17Z',j%5===1?'#d9ff83':paper,3)+p('M-78 -2L-40 20L67 5M-41 -4L22 -11M-15 2L36 -5','none',1.7)}
@@ -105,7 +107,89 @@ function car(){return p('M-123 4L-86 -11L-45 -42L69 -43L104 -14L116 -9L119 26L-1
 function cal(n){return p('M-57 -40L55 -41L59 41L-57 43Z',paper)+p('M-56 -37L55 -38L56 -17L-56 -15Z',pink,3)+p('M-32 -49v18M27 -51v19','none',5)+txt(0,25,n+':00',24,ink,'M')}
 function folder(n){return p('M-68 -39L-22 -41L-16 -29L61 -32L66 40L-64 39Z',gold,3.2)+p('M-65 40L-74 -18L75 -22L65 40Z',n%2?blue:paper,3.5)+txt(0,21,'최종_'+n,28)}
 function sofa(){return p('M-68 -19Q-60 -66 0 -56Q74 -65 65 -9L73 26L-72 27Z',mint)+p('M-91 -17q-5 -31 28 -17l13 39h103l8 -33q33 -25 34 7L80 31H-78Z',mint)+p('M-56 32v12M60 32v12','none',7)}
+// Reuse the original portrait, clothes, AI rig and 150 library props.
+function extra(i,t,r,blink){
+ const z=si(3*t),u=si(2*t),v=co(2*t),look=si(3.4*t),loop=t*.48%1
+ let b='',f='',bg='',x=510,y=195+z*9,a=8*u,k=.95,pc=false,idea=false
+ const prop=(id,x,y,s=1,rot=0)=>g('<g stroke-width="2.5" transform="translate(-85 -54)">'+catalog[id-1][3]+'</g>',x,y,rot,s)
+ const base=(angle=-9,sleep=false)=>coffee(t,0,look,blink,true,angle,sleep)
+ const bob=(id,dx,dy,sc=1)=>prop(id,dx+10*u,dy+8*z,sc,u*9)
+ const hand=p('M-22 20Q-30 1 -22 -10L-25 -31Q-23 -43 -14 -37L-7 -15L-8 -48Q-3 -57 3 -48L6 -17L12 -44Q18 -51 23 -40L21 -12L29 -26Q39 -33 39 -18L31 9L14 30Z',paper)+p('M-22 -10Q-3 -8 1 6M-6 -16L8 -11','none',3)
+ const arm=(dx,dy,angle,len)=>g(p('M-51 5Q-44 -52 -30 -'+len+'L28 -'+len+'Q52 -42 48 2Q-10 39 -51 5',paper)+p('M-32 -'+(len-13)+'h62M-29 -6l16 -65M39 -8l-6 -48','none',3)+g(hand,0,-len-15,8),dx,dy,angle)
+ const board=p('M365 382L359 203L652 200L657 383Z',paper)+p('M380 357H626M388 357V231M406 341L449 294L495 310L583 241L615 259','none',6)+p('M424 329V350M482 337V350M544 299V350M601 284V350','none',19,mint)
+ b=chin(t,0,look,blink)
+ switch(i){
+ case 8:
+  x=525;y=283+z*8;a=-16+u*8
+  f=e(319,99,6)+e(345,85,10)+p('M386 125C339 99 375 47 403 55C412 13 484 22 488 44C530 21 573 68 552 95Q568 143 506 141Q475 169 432 142Q393 154 386 125Z',paper)+prop(10,459,90,.94,12*u)
+  break
+ case 9:{
+  const lift=(1+z)*5
+  b=base(0).replace('class="spectacles"','class="spectacles" transform="translate(0 -'+lift+')"')
+  f=g(p('M90 385Q61 340 150 265L206 196L255 229Q218 342 179 389',paper)+p('M206 198Q201 175 222 159L244 142Q259 138 253 153L237 171Q259 172 257 192L249 225Z',paper)+p('M215 186L237 171M224 194L250 182M199 207L248 240M112 352L174 271','none',3),0,-lift)+spark(347,124-lift,.9+.3*z)
+  x=540;y=145+lift;a=-u*15;break}
+ case 10:
+  b=base(-12,true);bg=arm(150,289,-22-4*z,197)+arm(424,275,24+5*z,187)
+  x=611;y=257+22*z;k=.7;f=rays(172,125,-52,.85)+rays(423,95,40,.9,blue);break
+ case 11:{
+  b=base(0);x=572;y=205+z*12;k=.8
+  const dy=si(3*t)*2
+  f=g(p('M312 191L388 199L387 208L311 198Z',paper,3)+p('M378 198L389 200L387 208L377 206Z',pink,2),0,dy)
+  for(let j=0;j<3;j++){const m=(loop+j/3)%1;f+='<g opacity="'+(1-m)+'">'+g(p('M-12 6Q-27 -6 -11 -15Q-1 -38 14 -18Q33 -11 19 5Q9 24 -12 6Z',paper,3,ink),392+33*m+8*si(9*m),183-149*m,45*m,.32+1.05*m)+'</g>'}
+  break}
+ case 12:
+  x=548;y=113+5*z;k=.8;idea=true;f=board+p('M'+(x-66)+' '+(y+34)+'L'+(465+60*u)+' '+(315-27*u),'none',5)+spark(465+60*u,315-27*u,.7);break
+ case 13:
+  b=base(-8);x=108;y=137+17*z;a=16+10*u;k=.78
+  f=g(p('M-57 7Q-27 -24 0 0Q27 -24 58 6Q26 27 0 12Q-29 28 -57 7Z',ink),311,177+z*4,4*u,.9)+rays(139,63,10,.65,pink);break
+ case 14:
+  b=base(-7+z*6,true);x=558;y=212+z*22;a=z*23
+  f=g(p('M-85 3Q-94 -101 -20 -100Q37 -99 47 -34','none',11)+e(-84,0,21,blue,4,33)+e(-85,0,11,paper,3,21),302,146,-7+z*6)+bob(72,112,155,1.07)+prop(72,444,81,.75,19*z);break
+ case 15:
+  x=548;y=170+u*11;k=.85;f=p('M237 396L359 309L634 322L509 397Z',paper)+p('M321 373Q373 320 442 354T530 346','none',9,mint)+prop(78,423+65*u,308+v*15,1.3,8*z)+bob(79,138,334,1.32);break
+ case 16:
+  x=578;y=188+z*13;k=.8;f=prop(17,449,310,1.68,-8)+g(e(0,0,52,'none',9)+p('M38 37l47 47','none',17)+p('M-32 0q6 -29 33 -31','none',5,blue),443+40*u,284+22*v);break
+ case 17:
+  b=typing(t,.7,look,blink);pc=true;x=548;y=133+z*15;a=18*z
+  f=prop(50,130+50*u,119+46*v,1.2,35*z)+rays(365,91,25,.9,pink);break
+ case 18:
+  b=typing(t,r,look,blink);pc=true;x=121;y=120+z*18;k=.8
+  f=prop(116,425+179*loop,255-191*loop,1.32,6*z)+p('M395 245l-41 33M427 251l-34 35','none',6,mint);break
+ case 19:
+  b=base(-8);x=540;y=123+z*16;f=prop(18,534,306+8*u,1.82,-8*z)
+  for(let j=0;j<8;j++)f+=spark(65+83*j,55+170*((t*.55+j*.38)%1),.42+.22*si(6*t+j))
+  break
+ case 20:
+  b=base(-14);x=571;y=279+u*15;k=.85
+  f=p('M80 284Q101 45 182 70Q234 2 318 40T413 89','none',3,blue)+prop(102,413+193*loop,116-54*loop,1.32,12*z);break
+ case 21:
+  x=509;y=121+z*15;f=g(folder(1),501,330,0,1.57)+prop(110,501,220-22*u,1.04)+rays(650,296,85,.68);break
+ case 22:
+  x=509;y=153+z*12;a=10-10*u
+  f=p('M351 378L175 328L147 230Q262 224 350 281Q427 212 570 232L541 339Z',paper)+p('M350 281V378M174 256L318 296M187 281L307 318M386 290L514 254M386 316L504 282','none',4)+g(p('M0 0Q68 -78 148 -58L136 36Q68 21 0 96Z',paper,3),350,281,0,.6+.35*z)+prop(114,229,247,.65);break
+ case 23:
+  x=523;y=155+u*12;f=prop(96,495,313,2.08)+prop(97,457+55*u,273-12*v,.88,7*z)+bob(94,105,101,1.2);break
+ case 24:
+  b=typing(t,0,look,blink);pc=true;x=491;y=145+z*12
+  f=prop(22,107,146,1.35,-8)+prop(28,625,285-115*Math.abs(z),1.2,20*u)+spark(613,110,.8);break
+ case 25:
+  b=typing(t*.52,0,look,true);pc=true;x=499;y=153+12*u;a=-18+7*z
+  f=bob(82,106,119,1.4)+spark(622,132,.9+.4*z)+spark(171,55,.6)+txt(379,96+10*z,'z',35);break
+ case 26:
+  b=base(-10+u*4);f=arm(137,344,-14+13*z,139)+rays(123,113,-12,.7);x=537;y=162+23*z;a=z*16;break
+ case 27:
+  b=base(0);x=575;y=160+z*9;k=.8
+  f=g(e(0,0,99,'none',15)+p('M-94 -18L-18 9L0 98L18 9L95 -18Z',ink)+e(0,0,23,paper,5)+e(-93,-16,20,paper,4,29)+e(93,-16,20,paper,4,29),313,330,15*u,.75)+prop(62,550,328,1.42,5*z);break
+ case 28:
+  x=524;y=133+16*z;f=prop(99,507,302,1.8,180*Math.floor(t/3)+180*Math.pow(t%3/3,9))+rays(638,282,70,.8,pink);break
+ case 29:
+  b=base(-17);x=548;y=271+12*z;idea=true
+  f=prop(1,463,111+8*u,1.42+.08*z,-6)+spark(541,53,.75+.25*z)+rays(383,91,-68,.85);break
+ }
+ return bg+b+ai(t,x,y,a,k,idea,r>.2)+(pc?laptop(t,r):'')+desk+f
+}
 function draw(i,t,burst=0,still=false){
+if(i>=8)return '<svg viewBox="0 -10 720 447" fill="none" stroke="'+ink+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+extra(i,t,burst,t%3.6<.11)+'</svg>' 
 let z=si(3*t),r=burst,w=t+burst,look=si(t*3.4),blink=t%3.6<.11,body='',things='',back='',front='',x=490,y=152,a=10+6*z,k=1,idea=false,deskPC=[1,2,3,5,6].includes(i),ang=14*t
 if([0,4].includes(i))body=coffee(t,r,look,blink)
 else if([2,7].includes(i))body=chin(t,r,look,blink)
@@ -321,6 +405,9 @@ const scenes=[
 ]
 const acts=['커피','타이핑','요약','업데이트','자동차','회의','파일','휴식']
 const actText=['자루는 생각이 많고, 아이는 하고 싶은 게 많다.','자루가 입력하면 아이는 키보드 위에서 뛴다.','요약을 부탁했더니 서류가 늘었다.','퇴근 직전, 업데이트가 시작됐다.','주유비를 계산하는 동안 아이는 달릴 준비를 한다.','비어 있던 달력이 회의로 채워진다.','정리하랬더니 파일이 날아다닌다.','자루가 쉬는 동안 아이는 자동화 중.']
+acts.push('고민','안경 고쳐 쓰기','기지개','담배 한 대','아이의 설명','콧수염 장난','음악 감상','스케치','돋보기 검토','버그 추적','로켓 발사','트로피','종이비행기','파일 업로드','독서','여행 계획','계산기','심야 작업','손 인사','운전','모래시계','아이디어')
+actText.push('아이가 물음표를 하나 더 보탠다.','안경을 올리고 다시 본다.','자루가 두 팔을 쭉 편다.','연기가 뽕뽕 올라가는 잠깐의 휴식.','아이가 차트의 핵심을 짚는다.','아이가 붙여 놓은 가짜 콧수염.','자루가 박자를 타면 아이도 따라 춘다.','둘이 색을 고르고 선을 긋는다.','문서를 한 줄씩 살펴본다.','버그가 도망가기 전에 잡자.','둘이 만든 버전을 발사한다.','함께 해낸 일에 별이 쏟아진다.','아이에게 편지를 날린다.','자료를 폴더에 한 장씩 모은다.','한 장만 더 읽자.','지도를 펼치고 다음 목적지를 고른다.','동전까지 꼼꼼히 계산한다.','달이 뜬 뒤에도 키보드는 바쁘다.','자루와 아이가 손을 흔든다.','자루가 운전하고 아이가 길을 본다.','기다리는 동안 모래시계를 뒤집는다.','둘 사이에 전구가 켜진다.')
+
 const matchers=catalog.map(([id,name,keys])=>({name,rx:new RegExp(keys.map(k=>/^[a-z]+$/i.test(k)?'\\b'+k+'\\b':k).join('|'),'i')}))
 function classify(s){
  if(!s)return null;
@@ -493,6 +580,71 @@ let act=-1,moment=1.78,burst=0,eventUntil=0,eventArt=0,eventAct=1,showing=false,
 let timer=0,poll=0,route='',state='배치 대기 중'
 let follow=null,scrollFrame=0
 const positions=new WeakMap()
+// The stage follows activity, never the message under the reading line.
+let lastPrompt=null,lastSubject='',lastTouch=performance.now(),lastStart=0,turnNo=0,cycleAt=0,cycle=0
+const variants=[[0,8,29,9],[1,15,9],[2,16,12,22],[18,19,3],[4,27],[5,12,23],[6,21,16],[7,10,11]]
+function subjects(s,fallback){
+ const rules=[
+ [/담배|흡연|연기 뽕/,[11,10]],[/안경/,[9,8]],[/기지개|스트레칭/,[10,26]],[/장난|놀려|ㅋㅋㅋ/,[13,26,29]],
+ [/음악|노래|플레이리스트/,[14,7]],[/여행|지도|여정/,[23,20]],[/오류|버그|에러|디버깅/,[17,16,1]],
+ [/메일|편지|발송/,[20,1]],[/계산|비용|가계부|금액|연봉/,[24,12,16]],[/그림|디자인|두들|시안/,[15,29,9]],
+ [/수주 성공|축하|해냈/,[19,26]],[/배포|출시/,[18,3]],[/대기|기다|마감/,[28,6]],
+ [/아이디어|영감/,[29,8]],[/책|읽어|독서/,[22,2]],[/설명|알려줘/,[12,8]],[/야근|새벽/,[25,11]],
+ [/검토|확인|분석/,[16,2,9]],[/고민|생각/,[8,9]],[/안녕|반가/,[26,13]]]
+ return rules.find(([re])=>re.test(s))?.[1]||variants[fallback]||[8,9,26,12,0]
+}
+function reaction(msgs,busy){
+ const now=performance.now(),hour=new Date().getHours(),night=hour<6||hour>=22
+ const prompt=msgs.findLast(n=>n.matches(user))||msgs.at(-1)
+ const subject=pref.topic&&prompt?read(prompt).slice(0,600):''
+ if(prompt!==lastPrompt||subject!==lastSubject){
+  if(lastPrompt&&prompt!==lastPrompt)turnNo++
+  lastPrompt=prompt;lastSubject=subject;lastTouch=now;cycleAt=now;cycle=0
+ }
+ if(busy!==work){
+  if(busy)lastStart=now
+  else if(pref.events&&now>=eventUntil){eventUntil=now+3200;eventArt=7;eventAct=19}
+  work=busy;lastTouch=now
+ }
+ if(pref.events&&now<eventUntil)return eventAct
+ if(pref.events&&busy)return [1,8,28,night?25:16][paused?0:Math.floor((now-lastStart)/8500)%4]
+ const idle=pref.idle&&!paused&&now-lastTouch>=30000
+ const pool=idle?(night?[25,7,11,10,9]:hour<10?[0,26,10,22,29,11]:hour<18?[9,12,8,13,10,11,29]:[14,11,7,13,22,10]):subjects(subject,topic(subject)?.[4])
+ if(!paused&&pref.idle&&now-cycleAt>=15000){cycle++;cycleAt=now}
+ return pool[(turnNo+cycle)%pool.length]
+}
+function dock(main,mr,cr,vw,H,edges,msgs,action){
+ if(!pref.duo||vw<=1360||mr.width<1100)return false
+ let left=Math.max(0,mr.left),right=cr?.left??(mr.left+mr.right)/2-380
+ const obstacles=[]
+ for(const node of edges){
+  const r=rect(node);if(!r||r.left>=right)continue
+  if(r.left<=left+12&&r.height>H*.55&&r.right<right)left=Math.max(left,r.right)
+  else obstacles.push(r)
+ }
+ const gap=right-left-42
+ const w=Math.floor(Math.min(320*pref.size/100,gap*.94,H*.37))
+ if(w<180)return false
+ const x=Math.round(left+20+(gap-w)/2),y=Math.round(H*.52),h=w*.64
+ if(y-h/2<Math.max(76,mr.top)||y+h/2>mr.bottom)return false
+ const hit=r=>r&&r.left<x+w+10&&r.right>x-10&&r.bottom>y-h/2-10&&r.top<y+h/2+10
+ if(obstacles.some(hit)||hit(cr))return false
+ for(const n of msgs){
+  const r=n.getBoundingClientRect()
+  if(!hit(r))continue
+  const content=one('.markdown,.prose,[data-assistant-message-content],.whitespace-pre-wrap',n)||n
+  if(!hit(content.getBoundingClientRect()))continue
+  const range=document.createRange();range.selectNodeContents(content)
+  if(Array.from(range.getClientRects()).some(hit))return false
+ }
+ for(const dx of [.04,.5,.96])for(const dy of [-.45,0,.45]){
+  const e=document.elementFromPoint(x+dx*w,y+dy*h)
+  if(!e||!main.contains(e)||e.closest('button,a,input,textarea,[contenteditable=true],iframe,aside,nav,[role=dialog],[role=menu],[data-ebook-outline-host],pre,table,img,canvas'))return false
+ }
+ render(0,action,x,y,w)
+ return true
+}
+
 const watch=new ResizeObserver(entries=>{
  if(!active||modal.open)return
  // Observing a newly visible message also produces an initial resize notification.
@@ -505,21 +657,21 @@ function track(nodes){
  for(let n of watched)if(!next.has(n)){watch.unobserve(n);watched.delete(n)}
  for(let n of next)if(!watched.has(n)){watch.observe(n);watched.add(n)}
 }
-function clearSlot(n){positions.delete(n);if(n.hidden)return;n.hidden=true;wipe(n);delete n.dataset.key;if(n===cast){showing=false;act=-1}}
+function clearSlot(n){positions.delete(n);if(n.hidden)return;n.hidden=true;wipe(n);delete n.dataset.key;if(n===cast){delete n.dataset.pose;showing=false;act=-1}}
 function clearAll(){follow=null;slots.forEach(clearSlot);work=false}
 function pose(n,i){n.replaceChildren(vector(JarooDuo.draw(i,moment,paused?0:burst,paused)))}
 function render(i,id,x,y,w){
  const n=slots[i],h=w*(i?108/170:447/720)
  n.hidden=false
  Object.assign(n.style,{left:Math.round(x)+'px',top:Math.round(y-h/2)+'px',width:Math.round(w)+'px',height:Math.round(h)+'px'})
- if(!i){showing=true;if(act!==id){act=id;moment=1.78;burst=1;pose(n,id)}animate();return}
+ if(!i){n.dataset.pose=id;showing=true;if(act!==id){act=id;moment=1.78;burst=1;pose(n,id)}animate();return}
  if(n.dataset.key!==String(id)){wipe(n);n.dataset.key=id;n.append(icon(id,!paused))}
 }
 function layout(){
  timer=0
  if(!active||document.hidden||modal.open)return
  const W=document.documentElement.clientWidth,H=innerHeight
- if(location.pathname!==route){clearAll();eventUntil=0;route=location.pathname}
+ if(location.pathname!==route){lastPrompt=null;lastSubject="";cycle=turnNo=0;cycleAt=lastTouch=performance.now();clearAll();eventUntil=0;route=location.pathname}
  state='작은 화면 또는 메뉴 열림'
  const vw=Math.min(W,innerWidth,window.visualViewport?.width||W)
  if(H<260){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
@@ -572,8 +724,12 @@ function layout(){
  // A short right-aligned user bubble cannot define the whole reading column.
  const half=cr?cr.width/2:Math.min(380,mr.width*.37),cx=cr?(cr.left+cr.right)/2:(mr.left+mr.right)/2
  a=Math.min(a,cx-half);b=Math.max(b,cx+half)
+ const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]')) 
+ const action=reaction(msgs,busy)
+ const docked=dock(main,mr,cr,vw,H,edges,visible,action)
+ if(!docked)clearSlot(cast)
  state='대화 또는 입력창의 여백 확인 중'
- if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){clearAll();return}
+ if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){slots.slice(1).forEach(clearSlot);follow=null;return}
  // Choose a real message at the reading line. Keep the geometry in message coordinates.
  const reading=top+(bottom-top)*.43
  const distance=n=>{const r=boxes.get(n);return Math.max(0,r.top-reading,reading-r.bottom)}
@@ -601,14 +757,12 @@ function layout(){
    pick=pick.slice();pick[pick[2]?3:2]=answer[1]
   }
  }
- const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]')) 
- if(work!==busy){if(work&&pref.events){eventUntil=performance.now()+2200;eventArt=7;eventAct=3}work=busy;burst=1}
  const liveTurn=idx===msgs.length-1||!msgs.length||latest?.matches(user)&&idx===msgs.length-2
  const flash=liveTurn&&pref.events&&performance.now()<eventUntil
  const compact=vw<=1360||R-L<1100
  const outerGap=compact?9:17,innerGap=compact?13:21,minArt=compact?32:56
  const lanes=[{l:L+outerGap,r:a-innerGap},{l:b+innerGap,r:R-outerGap}].map((v,i)=>({...v,i,w:Math.floor(v.r-v.l),used:[]}))
- const taken=new Set(),middle=at(.45)
+ const taken=new Set(docked?[0]:[])
  function place(i,id,l,w,y){
   const x=i===0?(l.l+l.r-w)/2:l.i?l.l:l.r-w,h=w*.64
   if(x<L+outerGap-1||x+w>R-outerGap+1||!(x+w<=a-innerGap+1||x>=b+innerGap-1))return false
@@ -626,14 +780,7 @@ function layout(){
   }
   render(i,id,x,y,w);l.used.push([y,h]);taken.add(i);return true
  }
- if(pref.duo&&!compact){
-  const action=flash?eventAct:busy&&liveTurn&&pref.events?1:pick?.[4]??(latest&&/요약|분석|정리/.test(read(latest))?2:0)
-  for(const l of [...lanes].sort((x,y)=>y.w-x.w)){
-   const width=Math.min(320*pref.size/100,l.w*.94,(bottom-top)*.78)
-   if(width>=180&&place(0,action,l,width,middle))break
-  }
- }
- // Keep margin art in document coordinates. The reading line drives only the duo.
+ // Only prompt artwork is clipped to the scrolling reading area.
  layer.style.cssText='position:absolute;inset:0;clip-path:inset('+top+'px 0 '+Math.max(0,H-bottom)+'px 0)'
  const candidates=[],turns=new Map()
  const previous=slots.slice(1).map(n=>positions.get(n)).filter(Boolean)
@@ -680,7 +827,7 @@ function layout(){
   if(i>4)break
   if(!event&&topics>=pref.count||seen.has(id))continue
   for(const l of old?.side===0?[lanes[0],lanes[1]]:[lanes[1],lanes[0]]){
-   if(!l.i&&taken.has(0)&&!event)continue
+   if(!l.i&&docked)continue
    if(compact&&l.used.length)continue
    const width=compact?Math.min(l.w,68,Math.round(60*pref.size/100)):Math.min(l.w,160,129*pref.size/100)
    if(width<minArt)continue
@@ -693,27 +840,37 @@ function layout(){
  layer.hidden=false
  // Validate the painted geometry as well as the requested CSS coordinates.
  for(const j of taken){
+  if(j===0)continue
   const t=slots[j].getBoundingClientRect()
   if(!t.width||t.left<L+outerGap-2||t.right>R-outerGap+2||!(t.right<=a-innerGap+2||t.left>=b+innerGap-2)||(j===0&&(t.top<top-2||t.bottom>bottom+2)))taken.delete(j)
  }
  const free=lanes.map(l=>Math.max(0,Math.floor(l.w)))
- state=(compact?'소형 · ':'')+'왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||candidates.length?'안전한 여백 부족':'표시할 그림 없음'))
+ state=(compact?'소형 · ':'')+'왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 / '+acts[act]+' · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||candidates.length?'안전한 여백 부족':'표시할 그림 없음'))
  slots.forEach((n,j)=>{if(!taken.has(j))clearSlot(n)})
 }
 function schedule(ms=125){if(!active||scrollFrame||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
-function resize(){if(!active)return;refreshFace();layer.hidden=true;clearAll();clearTimeout(timer);timer=0;schedule(60)}
+function resize(){if(active)scroll()}
 function event(id,n,ms=1800){
  if(!active||!pref.events||modal.open)return
- eventArt=id;eventAct=n;eventUntil=performance.now()+ms;burst=1;schedule(10)
+ lastTouch=cycleAt=performance.now();eventArt=id;eventAct=n;eventUntil=lastTouch+ms;if(act!==n)burst=1;scroll()
 }
-function input(e){if(e.target.closest?.(editor))event(78,1,1300)}
+function input(e){
+ const target=e.composedPath?.()[0]||e.target
+ if(!target?.closest?.(editor+',#composer-background [contenteditable=true],main form [contenteditable=true],main form textarea'))return
+ if(e.type==='keydown'&&(e.ctrlKey||e.metaKey||e.altKey||(!e.isComposing&&e.key.length!==1&&!['Backspace','Delete','Enter'].includes(e.key))))return
+ if(e.type==='paste')event(108,16,1800)
+ else if(e.type==='keydown'&&e.key==='Enter'&&!e.isComposing&&!e.shiftKey)event(102,20,1400)
+ else if(!(eventAct===16&&eventArt===108&&eventUntil>performance.now()))event(78,1,2300)
+}
+function copied(){event(7,19,2000)}
 function click(e){
+ lastTouch=performance.now()
  const n=e.target.closest?.('button,[role=button]')
  if(!n)return
  const k=(n.dataset.testid||'')+' '+(n.getAttribute('aria-label')||'')
- if(/send-button|메시지 보내기|send prompt/i.test(k))event(102,1)
- else if(/attach|첨부|composer-plus/i.test(k))event(54,6)
- else if(/copy|복사/i.test(k))event(7,3)
+ if(/send-button|메시지 보내기|send prompt/i.test(k))event(102,20)
+ else if(/attach|첨부|composer-plus/i.test(k))event(54,21)
+ else if(/copy|복사/i.test(k))copied()
  schedule(50)
 }
 let demo=-1,preview,caption,grid
@@ -749,7 +906,7 @@ function apply(){
  cancelAnimationFrame(scrollFrame);scrollFrame=0;applyInk();panels()
  clearTimeout(timer);timer=0;clearInterval(poll);obs.disconnect();track([]);clearAll()
  eventUntil=0;active=!!pref.on;if(!active)state='두들 꺼짐';muted=!active;rate=pref.speed;paused=!pref.motion;energy=pref.motion===2?2:1
- for(let [node,type,fn] of [[window.visualViewport||window,'resize',resize],[window,'resize',resize],[document,'scroll',scroll],[document,'input',input],[document,'click',click]]){
+ for(let [node,type,fn] of [[window.visualViewport||window,'resize',resize],[window,'resize',resize],[document,'scroll',scroll],...['input','beforeinput','keydown','compositionstart','compositionupdate','compositionend','paste'].map(type=>[document,type,input]),[document,'copy',copied],[document,'click',click]]){
   node.removeEventListener(type,fn,true)
   if(active)node.addEventListener(type,fn,{capture:true,passive:true})
  }
@@ -772,7 +929,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.2.5')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.3.0')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
@@ -793,7 +950,7 @@ function settings(){
  select('motion','동작',[[0,'정지'],[1,'기본'],[2,'활발']])
  preview=el('div',modal,null,'preview');caption=el('div',modal,null,'note')
  r=row()
- const art=el('button',r,'두들 150'),duos=el('button',r,'자루와 아이 8'),sc=el('button',r,'상황 30'),q=el('input',r)
+ const art=el('button',r,'두들 150'),duos=el('button',r,'자루와 아이 30'),sc=el('button',r,'상황 30'),q=el('input',r)
  q.placeholder='그림 검색';q.setAttribute('aria-label','그림 검색')
  grid=el('div',modal,null,'grid')
  function list(type){
@@ -811,7 +968,7 @@ function settings(){
  }
  art.onclick=q.oninput=()=>list(0);duos.onclick=()=>list(1);sc.onclick=()=>list(2)
  el('div',modal,'Alt + Shift + D  켜기·끄기　/　Alt + Shift + I  설정　·　여백이 좁으면 그림이 자동으로 숨겨져.','note')
- layer.hidden=true;modal.showModal();list(0);showDemo(selected,true)
+ clearSlot(cast);layer.hidden=true;modal.showModal();list(0);showDemo(selected,true)
 }
 modal.onclose=()=>{refreshFace();layer.hidden=true;demo=-1;wipe(preview);modal.replaceChildren();sync();schedule(0);animate()}
 document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden){schedule(0);animate()}})
