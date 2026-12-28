@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.3.3
+// @version      2.3.4
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -722,8 +722,31 @@ function chatBounds(main,mr,edit,anchor,vw){
  }
  return {left,right,parents}
 }
+// For layouts without a recognized composer, verify the proposed lane against
+// actual glyphs and controls, not just the width of a transparent wrapper.
+function clearMargin(main,hit){
+ const range=document.createRange(), stack=[main]
+ let budget=1800
+ while(stack.length){
+  if(--budget<0)return false
+  const node=stack.pop()
+  if(node.nodeType===3){
+   if(!node.nodeValue.trim())continue
+   range.selectNodeContents(node)
+   for(const r of range.getClientRects())if(r.width&&r.height&&hit(r))return false
+   continue
+  }
+  if(node.nodeType!==1||node.matches('script,style,template,noscript'))continue
+  const r=node.getBoundingClientRect()
+  if(r.width&&r.height&&!hit(r))continue
+  if(r.width&&r.height&&node.matches('table,pre,img,video,canvas,svg,iframe,button,a,input,textarea,select,[contenteditable=true],[role=button],[role=table],[role=dialog],[data-message-author-role=user] .whitespace-pre-wrap'))return false
+  if(node.shadowRoot&&r.width&&r.height)return false
+  for(let child=node.lastChild;child;child=child.previousSibling)stack.push(child)
+ }
+ return true
+}
 let dockReason=''
-function dock(main,mr,cr,vw,H,edges,msgs,action,pane,obstructions){
+function dock(main,mr,cr,vw,H,edges,msgs,action,pane,obstructions,lane){
  dockReason='캐릭터 꺼짐'
  if(!pref.duo)return false
  let left=Math.max(0,mr.left),end=Math.min(mr.right,vw)
@@ -743,14 +766,19 @@ function dock(main,mr,cr,vw,H,edges,msgs,action,pane,obstructions){
  }
  dockReason='대화 칸 '+Math.round(end-left)+'px'
  if(vw<=1360||end-left<1100)return false
- // Require a measured column. Never infer free space from window width alone.
+ // Prefer live composer/message geometry. Reuse the prompt lane only after checking its contents.
  let right=Infinity
  for(const r of [cr,...msgs.map(n=>rect(one('.markdown,.prose,[data-assistant-message-content],.whitespace-pre-wrap',n)||n))]){
   if(!r||r.width<220||r.width>(end-left)*.9||r.left<left-2||r.right>end+2)continue
   if(r===cr||r.width>=Math.min(480,(end-left)*.4))right=Math.min(right,r.left)
  }
  dockReason='본문 위치 확인 중'
- if(!Number.isFinite(right))return false
+ const fallback=!Number.isFinite(right)
+ if(fallback){
+  if(!Number.isFinite(lane.column)||lane.end-lane.left<1100||lane.column<=lane.left)return false
+  left=Math.max(left,lane.left)
+  right=Math.min(lane.column,lane.end)
+ }
  dockReason='왼쪽 여백 '+Math.round(right-left)+'px'
  const gap=right-left-42
  const w=Math.floor(Math.min(320*pref.size/100,gap*.94,H*.37))
@@ -760,6 +788,7 @@ function dock(main,mr,cr,vw,H,edges,msgs,action,pane,obstructions){
  if(y-h/2<Math.max(76,mr.top)||y+h/2>mr.bottom)return false
  const hit=r=>r&&r.left<x+w+10&&r.right>x-10&&r.bottom>y-h/2-10&&r.top<y+h/2+10
  if(obstacles.some(hit)||obstructions.some(hit)||hit(cr))return false
+ if((fallback||lane.generic)&&!clearMargin(main,hit)){dockReason='왼쪽 본문 보호';return false}
  for(const n of msgs){
   const r=n.getBoundingClientRect()
   if(!hit(r))continue
@@ -773,6 +802,7 @@ function dock(main,mr,cr,vw,H,edges,msgs,action,pane,obstructions){
   if(!e||!main.contains(e)||e.closest('button,a,input,textarea,[contenteditable=true],iframe,aside,nav,[role=dialog],[role=menu],[data-ebook-outline-host],pre,table,img,canvas'))return false
  }
  render(0,action,x,y,w)
+ dockReason='표시 좌표 확인 중'
  const painted=cast.getBoundingClientRect()
  return painted.width>=1&&painted.left>=left+10&&painted.right<=right-10&&painted.bottom<=mr.bottom&&painted.top>=mr.top
 }
@@ -808,7 +838,7 @@ function layout(){
  const vw=Math.min(W,innerWidth,window.visualViewport?.width||W)
  if(H<260){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
  if(all('dialog[open],[aria-modal=true]:not([hidden]),[role=menu]').some(n=>rect(n)&&n.getAttribute('aria-hidden')!=='true'&&getComputedStyle(n).visibility!=='hidden')){clearAll();return}
- const edit=all(editor).find(n=>rect(n))||one(editor)
+ const edit=all(editor).find(n=>rect(n))||all('main form [contenteditable=true],main form textarea').find(n=>rect(n))||one(editor)
  const comp=edit?.closest('#composer-background,[data-testid="composer"]')||all('#composer-background,[data-testid="composer"]').find(n=>rect(n))||edit?.closest('form')||edit
  let cr=rect(comp)||rect(edit)
  const main=edit?.closest('main,[role=main]')||one('main,[role=main]')||one(region)
@@ -862,7 +892,7 @@ function layout(){
  a=Math.min(a,cx-half);b=Math.max(b,cx+half)
  const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]')) 
  const action=reaction(msgs,busy)
- const docked=dock(main,mr,cr,vw,H,edges,visible,action,pane,protectedRects)
+ const docked=dock(main,mr,cr,vw,H,edges,visible,action,pane,protectedRects,{left:L,end:R,column:a,generic:!!edit&&!edit.matches(editor)})
  if(!docked)clearSlot(cast)
  state='대화 또는 입력창의 여백 확인 중'
  if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){slots.slice(1).forEach(clearSlot);follow=null;state=docked?'자루와 아이 / '+acts[act]:dockReason;return}
@@ -1066,7 +1096,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.3.3')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.3.4')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
