@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.3.2
+// @version      2.3.3
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -722,18 +722,40 @@ function chatBounds(main,mr,edit,anchor,vw){
  }
  return {left,right,parents}
 }
-function dock(main,mr,cr,vw,H,edges,msgs,action,left,end,column,obstructions){
- if(!pref.duo||vw<=1360||end-left<1100||!cr||cr.left<left-2||cr.right>end+2)return false
- const right=Math.min(cr.left,column)
+let dockReason=''
+function dock(main,mr,cr,vw,H,edges,msgs,action,pane,obstructions){
+ dockReason='캐릭터 꺼짐'
+ if(!pref.duo)return false
+ let left=Math.max(0,mr.left),end=Math.min(mr.right,vw)
+ const center=(left+end)/2
+ // A centered max-width wrapper is a reading column, not a split boundary.
+ for(const node of pane.parents){
+  const r=rect(node)
+  if(!r||Math.abs((r.left+r.right)/2-center)<32)continue
+  left=Math.max(left,r.left);end=Math.min(end,r.right)
+ }
  const obstacles=[]
  for(const node of edges){
-  const r=rect(node);if(!r||r.left>=right)continue
-  if(r.left<=left+12&&r.height>H*.55&&r.right<right)left=Math.max(left,r.right)
+  const r=rect(node);if(!r||r.right<=left||r.left>=end)continue
+  if(r.height>=H*.55&&r.left<=left+12&&r.right<center)left=Math.max(left,r.right)
+  else if(r.height>=H*.55&&r.right>=end-16&&r.left>left&&node.matches('iframe,[data-testid*="canvas-panel"],[data-testid*="side-panel"]'))end=Math.min(end,r.left)
   else obstacles.push(r)
  }
+ dockReason='대화 칸 '+Math.round(end-left)+'px'
+ if(vw<=1360||end-left<1100)return false
+ // Require a measured column. Never infer free space from window width alone.
+ let right=Infinity
+ for(const r of [cr,...msgs.map(n=>rect(one('.markdown,.prose,[data-assistant-message-content],.whitespace-pre-wrap',n)||n))]){
+  if(!r||r.width<220||r.width>(end-left)*.9||r.left<left-2||r.right>end+2)continue
+  if(r===cr||r.width>=Math.min(480,(end-left)*.4))right=Math.min(right,r.left)
+ }
+ dockReason='본문 위치 확인 중'
+ if(!Number.isFinite(right))return false
+ dockReason='왼쪽 여백 '+Math.round(right-left)+'px'
  const gap=right-left-42
  const w=Math.floor(Math.min(320*pref.size/100,gap*.94,H*.37))
  if(w<180)return false
+ dockReason="본문 또는 패널 보호"
  const x=Math.round(left+20+(gap-w)/2),y=Math.round(H*.52),h=w*.64
  if(y-h/2<Math.max(76,mr.top)||y+h/2>mr.bottom)return false
  const hit=r=>r&&r.left<x+w+10&&r.right>x-10&&r.bottom>y-h/2-10&&r.top<y+h/2+10
@@ -786,13 +808,15 @@ function layout(){
  const vw=Math.min(W,innerWidth,window.visualViewport?.width||W)
  if(H<260){state='좁은 창 · 여백 그림 숨김 ('+Math.round(vw)+'px)';clearAll();return}
  if(all('dialog[open],[aria-modal=true]:not([hidden]),[role=menu]').some(n=>rect(n)&&n.getAttribute('aria-hidden')!=='true'&&getComputedStyle(n).visibility!=='hidden')){clearAll();return}
- const edit=one(editor),comp=one('#composer-background,[data-testid="composer"]')||edit?.closest('form')||edit
+ const edit=all(editor).find(n=>rect(n))||one(editor)
+ const comp=edit?.closest('#composer-background,[data-testid="composer"]')||all('#composer-background,[data-testid="composer"]').find(n=>rect(n))||edit?.closest('form')||edit
  let cr=rect(comp)||rect(edit)
  const main=edit?.closest('main,[role=main]')||one('main,[role=main]')||one(region)
  const mr=rect(main)
  if(!mr){state='대화 영역을 찾는 중';clearAll();return}
  if(cr&&cr.width>mr.width*.9&&rect(edit)?.width>300)cr=rect(edit)
- if(cr&&cr.width<Math.min(420,mr.width*.5))cr=null
+ if(cr&&cr.width>mr.width*.9)cr=null
+ if(cr&&cr.width<Math.min(300,mr.width*.5))cr=null
  const top=Math.max(76,mr.top,rect(one('#page-header,main header'))?.bottom||0),bottom=Math.min(mr.bottom,H-24,cr?.top-14||H-90)
  const edges=all('#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav[aria-label],[data-ebook-outline-host],[data-testid*="side-panel"],[data-testid*="canvas-panel"],[role=complementary],[role=dialog],#jaroo-v4-quick-panel,iframe')
  const search=one('[data-ebook-outline-host]')?.shadowRoot
@@ -838,10 +862,10 @@ function layout(){
  a=Math.min(a,cx-half);b=Math.max(b,cx+half)
  const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]')) 
  const action=reaction(msgs,busy)
- const docked=dock(main,mr,cr,vw,H,edges,visible,action,L,R,a,protectedRects)
+ const docked=dock(main,mr,cr,vw,H,edges,visible,action,pane,protectedRects)
  if(!docked)clearSlot(cast)
  state='대화 또는 입력창의 여백 확인 중'
- if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){slots.slice(1).forEach(clearSlot);follow=null;return}
+ if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){slots.slice(1).forEach(clearSlot);follow=null;state=docked?'자루와 아이 / '+acts[act]:dockReason;return}
  // Choose a real message at the reading line. Keep the geometry in message coordinates.
  const reading=top+(bottom-top)*.43
  const distance=n=>{const r=boxes.get(n);return Math.max(0,r.top-reading,reading-r.bottom)}
@@ -958,6 +982,7 @@ function layout(){
  }
  const free=lanes.map(l=>Math.max(0,Math.floor(l.w)))
  state=(compact?'소형 · ':'')+'왼쪽 '+free[0]+'px · 오른쪽 '+free[1]+'px　'+(taken.size?(taken.has(0)?'자루와 아이 / '+acts[act]+' · ':'')+(flash?'동작 반응':busy?'답변 생성 중':pick&&pref.topic?pick[0]:'대기 중'):(pref.duo||candidates.length?'안전한 여백 부족':'표시할 그림 없음'))
+ if(!docked)state+=" · "+dockReason
  slots.forEach((n,j)=>{if(!taken.has(j))clearSlot(n)})
 }
 function schedule(ms=125){if(!active||scrollFrame||timer||document.hidden||modal.open)return;timer=setTimeout(layout,ms)}
@@ -1041,7 +1066,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.3.2')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.3.3')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
