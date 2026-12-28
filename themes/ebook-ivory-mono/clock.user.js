@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo's Company · Sidebar Live Clock
 // @namespace    jaroo.local.chatgpt
-// @version      3.11.60
+// @version      3.11.61
 // @description  E-book first-paint dashboard, local Life Clock profile and LCD clock; no legacy theme or remote font.
 // @match        https://chatgpt.com/*
 // @run-at       document-idle
@@ -255,6 +255,13 @@
       :is(.life-bar,.career-bar){height:var(--life-progress-bar-height,5px);min-height:var(--life-progress-bar-height,5px);max-height:var(--life-progress-bar-height,5px);border-radius:999px;background:#D0D5D7;overflow:hidden;position:relative;top:var(--life-progress-bar-offset,0px);box-sizing:border-box}
       :is(.life-bar-fill,.career-bar-fill){display:block;height:100%;border-radius:999px;background:#879398}
       .life-bar-fill{width:0}
+      .jaroo-gauge{display:none;position:absolute;top:50%;left:0;width:100%;height:18px;transform:translateY(-50%);pointer-events:none}
+      .d-active{overflow:visible;background:transparent}
+      .d-active>.jaroo-gauge{display:block}
+      .d-active>:is(.life-bar-fill,.career-bar-fill){visibility:hidden}
+      .jaroo-gauge .walk{position:absolute;bottom:10px;height:9px;width:auto;transform:translateX(-50%);pointer-events:none}
+      .d-active:hover .ink{filter:saturate(1.5)}
+      .life-bar.d-active{cursor:pointer}
       .life-bar-glow{display:none}
       .life-progress-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px;margin-top:7px}
       .life-progress-stat{display:flex;flex-direction:column;gap:var(--life-metric-row-gap,3px);min-width:0;align-items:flex-end;text-align:right}
@@ -511,6 +518,7 @@
       for(const el of [lifeEls.usedHours,lifeEls.remainingHours]){el.parentElement.setAttribute('data-unavailable','');el.parentElement.removeAttribute('title');}
       lifeEls.progressPercent.textContent='—';
       lifeEls.progressBar.style.width='0%';
+      resetGauges();lane.removeAttribute('title');
       updateCareerBar(null);
       updateCareerBar(null,lifeEls.workBar,lifeEls.workBarFill);
       updateCareerBar(null,lifeEls.afterBar,lifeEls.afterBarFill);
@@ -729,6 +737,7 @@
     for(const [key,val] of values){if(lifeEls[key]?.textContent!==val)lifeEls[key].textContent=val; if(key.endsWith('Meta') && ['retireMeta','workMeta','afterMeta'].includes(key) && lifeEls[key]?.title!==val)lifeEls[key].title=val;}
     const width=`${(100-used).toFixed(8)}%`;
     if(lifeEls.progressBar.style.width!==width)lifeEls.progressBar.style.width=width;
+    syncGauges([careerRemaining,workRemaining,afterRemaining,used],(retirementMs-birthMs)/lifeMs);
   }
 
   let weatherStatus='loading',weatherLastAttempt=0,weatherRequest=null,weatherSearchRequest=null;
@@ -1463,6 +1472,101 @@
   // All four progress bars share an integer physical-pixel thickness.
   // Measure only on placement/resize, not during the one-second countdown.
   const progressTracks = [...shadow.querySelectorAll('.career-bar,.life-bar')];
+  // D gauges use the existing clock values and never change layout dimensions.
+  const dGauges=progressTracks.map((el,i)=>{
+    const color=['#65f5c4','#b8a3ff','#ffda70','#ff9fcc'][i];
+    const ticks=Array.from({length:9},(_,j)=>'<path d="M'+25.4*(j+1)+' '+(j===4?3:6)+'v'+(j===4?12:6)+'" opacity=".38"/>').join('');
+    const layer=document.createElement('div');
+    layer.className='jaroo-gauge';
+    layer.setAttribute('aria-hidden','true');
+    layer.innerHTML='<svg viewBox="0 0 254 18" preserveAspectRatio="none" stroke="#141e36" fill="none" stroke-linecap="round" style="display:block;width:100%;height:18px;overflow:visible"><rect y="6" width="254" height="6" rx="2" fill="#d6dbdf" stroke="none"/>'+
+      '<g class="ink" fill="'+color+'"><path d="M0 13L2 5Q68 4 126 5T252 5L254 12Q160 11 0 13Z" stroke="none"/><path d="M1 12Q104 12 253 11" stroke-width=".8"/></g>'+ticks+
+      (i===3?'<path class="flag" d="M0 13V-7L13 -3 0 1" fill="#ffda70" stroke-width="1.4"/><path d="M249 3L251 7 254 9 251 11 249 15 247 11 243 9 247 7Z" fill="#ffda70"/>':'')+
+      '<path class="pin" d="M-1 14L1 4" stroke-width="2"/></svg>'+(i===3?`<svg class=walk viewBox="-42 0 84 108" fill="white" stroke="#141e36" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+<g class=legs></g><g class=body><path class=arm stroke-width="10" fill="none"/><path class=arm stroke="white" stroke-width="6" fill="none"/>
+<path d="M-20 81Q-24 43 -10 41L9 40Q24 46 22 79Q1 87 -20 81Z"/><path d="M-20 77Q0 82 21 75M13 71l5-7" fill="none" stroke-width="1.2"/>
+<g transform="translate(9 26) scale(.29)"><g transform="translate(0 0) rotate(0) scale(1)"><path d="M-76 11C-112 15 -111 -37 -82 -23Q-81 -56 -34 -69Q15 -91 39 -46C51 8 46 41 24 58Q10 71 -14 70C-54 70 -68 43 -76 11Z" stroke-width="4" fill="#ffffff" stroke="#141e36"/><path d="M-94 -11q7 -5 11 8M0 20q-4 9 4 8" stroke-width="2.6" fill="none" stroke="#141e36"/><path d="M-84 0C-83 -19 -103 -23 -95 -48C-88 -73 -39 -96 2 -78C31 -81 47 -56 54 -32Q47 -35 44 -25L43 -12C34 -31 27 -59 6 -59C-10 -58 -19 -15 -68 -34Q-80 -31 -80 0Z" stroke-width="3" fill="#141e36" stroke="#141e36"/><path d="M-88 -44C-75 -69 -32 -81 -9 -74M-67 -42Q-38 -33 -12 -59M13 -70Q35 -60 40 -43" stroke-width="2.3" fill="none" stroke="#354669"/><g transform="translate(-56 3) rotate(0) scale(1)"><path d="M2 -24Q28 -35 49 -21L47 -17Q26 -25 2 -24Z" stroke-width="2" fill="#141e36" stroke="#141e36"/><path d="M0 0Q27.03 3 51 0Q45 23 2 5" stroke-width="2.8" fill="#ffffff" stroke="#141e36"/><path d="M-1 0L51 0" stroke-width="4" fill="none" stroke="#141e36"/><ellipse cx="43.86" cy="3" rx="3.5" ry="3.5" stroke-width="2" fill="#141e36"/></g><g transform="translate(6 3) rotate(0) scale(1)"><path d="M1 -21Q14 -34 34 -23Q16 -25 1 -16Z" stroke-width="2" fill="#141e36" stroke="#141e36"/><path d="M0 0Q18.02 3 34 0Q28 23 2 5" stroke-width="2.8" fill="#ffffff" stroke="#141e36"/><path d="M-1 0L34 0" stroke-width="4" fill="none" stroke="#141e36"/><ellipse cx="29.24" cy="3" rx="3.5" ry="3.5" stroke-width="2" fill="#141e36"/></g><g class="spectacles"><path d="M-92 -12L-61 -6M-3 -3Q1 -6 6 -3M47 -6L50 -7" stroke-width="4.5" fill="none" stroke="#141e36"/><path d="M-92 -12L-61 -6M-3 -3Q1 -6 6 -3M47 -6L50 -7" stroke-width="1.6" fill="none" stroke="#c3c7cc"/><path d="M-61 -4C-60 -18 -4 -18 -3 -3C-2 18 -12 28 -31 28C-51 28 -60 18 -61 -4ZM6 -3C7 -17 46 -18 47 -5C48 14 41 27 26 27C11 27 5 16 6 -3Z" stroke-width="3.4" fill="none" stroke="#141e36"/><path d="M-61 -4C-60 -18 -4 -18 -3 -3C-2 18 -12 28 -31 28C-51 28 -60 18 -61 -4ZM6 -3C7 -17 46 -18 47 -5C48 14 41 27 26 27C11 27 5 16 6 -3Z" stroke-width="1.55" fill="none" stroke="#b9bdc2"/><path d="M-54 6l5 -6M-52 11l4 -5M12 9l4 -5" stroke-width="2" fill="none" stroke="#b8a3ff"/></g><path d="M-2 47q7 -4 12 -2" stroke-width="3.2" fill="none" stroke="#141e36"/></g></g>
+<path class=arm stroke-width="13" fill="none"/><path class=arm stroke="white" stroke-width="9" fill="none"/></g></svg>`:'');
+    el.append(layer);
+    return {el,ink:layer.querySelector('.ink'),pin:layer.querySelector('.pin'),flag:layer.querySelector('.flag')};
+  });
+  const lane=dGauges[3].el,w=lane.querySelector('.walk');
+  w.querySelector('.legs').innerHTML='<path fill="none" stroke-width="10"/><path/><path fill="none" stroke-width="10"/><path/>';
+  const arms=w.querySelectorAll('.arm'),torso=w.querySelector('.body'),legs=w.querySelector('.legs').children;
+  let gaugeFrame=0,gaugeStart=null,gaugeValues=null,gaugeProfile='',gaugeDone=false;
+  let safeStart=1,safeEnd=0,laneWidth=0,walkerPos=0;
+  function sizeWalker(){
+    const box=lane.getBoundingClientRect();
+    if(!box.width)return;
+    const title=shadow.querySelector('.life-progress-title').getBoundingClientRect();
+    const scale=shadow.querySelector('.life-progress-scale').getBoundingClientRect();
+    laneWidth=box.width;
+    safeStart=(title.right+17-box.left)/box.width;
+    safeEnd=scale.width?(scale.left-12-box.left)/box.width:1;
+    dGauges[3].flag.setAttribute('d',box.width<245?'M0 13V-3L11 0 0 3':'M0 13V-7L13 -3 0 1');
+    paintWalkerSize();
+  }
+  function paintWalkerSize(){
+    const p=walkerPos;
+    const offset=Math.max(0,(safeStart-p)*laneWidth);
+    const room=safeEnd>=safeStart;
+    const shift=room?Math.min(offset,Math.max(0,32-offset)):0;
+    w.style.left='calc('+100*p+'% + '+shift+'px)';
+    const factor=Math.max(0,Math.min(1,(p-safeStart)*20+1+shift*20/(laneWidth||1),(safeEnd-p)*20));
+    w.style.height=(9+15*factor)+'px';
+  }
+  function drawGauges(time){
+    const u=Math.min(1,time/3800),phase=u*Math.PI*20,amp=Math.min(1,(1-u)*20),sin=Math.sin(phase)*amp;
+    dGauges.forEach(({el,ink,pin},i)=>{
+      if(el.hidden)return;
+      const f=i===3?u:1-(1-Math.min(1,Math.max(0,time-130*i)/1050))**3;
+      const ratio=f*(gaugeValues[i]||0)/100;
+      ink.setAttribute('transform','scale('+ratio+' 1)');
+      pin.setAttribute('transform','translate('+Math.max(1,Math.min(252,ratio*254))+' 0)');
+    });
+    walkerPos=gaugeValues[3]*u/100;
+    paintWalkerSize();
+    if(gaugeDone)return;
+    let bob=2*amp*Math.abs(sin);torso.setAttribute('transform','translate(0 '+bob+')')
+
+;[-1,1].forEach((d,j)=>{let x=d*(5+sin*14),y=102-6*Math.max(0,d*Math.cos(phase))*amp
+legs[2*j].setAttribute('d','M'+d*5+' 78L'+(x*.6+4)+' '+(89+bob)+'L'+x+' '+y)
+legs[2*j+1].setAttribute('d','M'+(x-5)+' '+(y-3)+'h9q10 2 9 7h-19Z')})
+arms.forEach((e,j)=>{let d=j<2?1:-1;e.setAttribute('d','M'+(d*9)+' 53l'+(-d*sin*11-2)+' 13l'+(5-d*sin*7)+' 8')})
+    gaugeDone=u===1;
+  }
+  function animateGauges(now){
+    gaugeFrame=0;
+    if(disposed||!gaugeValues)return;
+    if(!lane.getClientRects().length||clockFolded||document.hidden){gaugeStart=null;return;}
+    if(gaugeStart===null){sizeWalker();gaugeStart=now;}
+    drawGauges(Math.max(0,now-gaugeStart));
+    if(!gaugeDone)gaugeFrame=requestAnimationFrame(animateGauges);
+  }
+  function resetGauges(){
+    cancelAnimationFrame(gaugeFrame);
+    gaugeFrame=0;gaugeValues=null;gaugeStart=null;gaugeDone=false;
+    for(const {el} of dGauges)el.classList.remove('d-active');
+  }
+  function syncGauges(values,retireFraction){
+    if(gaugeProfile!==lifeKey){resetGauges();gaugeProfile=lifeKey;}
+    if(!gaugeValues){
+      for(const {el} of dGauges)el.classList.add('d-active');
+      dGauges[3].flag.setAttribute('transform','translate('+254*retireFraction+' 0)');
+      gaugeValues=values;
+      drawGauges(0);
+    }
+    const changed=values.some((v,i)=>v?.toFixed(5)!==gaugeValues[i]?.toFixed(5));
+    if(changed)gaugeValues=values;
+    const tip='지나온 시간 '+values[3].toFixed(1)+'% · 남은 시간 '+(100-values[3]).toFixed(1)+'%';
+    if(lane.title!==tip)lane.title=tip;
+    if(gaugeDone){if(changed)drawGauges(3800);return;}
+    if(!gaugeFrame)gaugeFrame=requestAnimationFrame(animateGauges);
+  }
+  lane.addEventListener('click',()=>{
+    if(!gaugeValues||gaugeFrame)return;
+    gaugeDone=false;gaugeStart=null;gaugeFrame=requestAnimationFrame(animateGauges);
+  });
   function progressPixelHeight(dpr) {
     return Math.max(1,Math.floor(5*dpr+1e-6))/dpr;
   }
@@ -1536,6 +1640,7 @@
     const menuItem=findMenuAnchor(sidebar,r.bottom);
     const menuTop=menuItem?.node.getBoundingClientRect().top ?? 0;
     snapProgressTracks();
+    sizeWalker();
     const widgetRect=host.getBoundingClientRect(),widgetBottom=widgetRect.bottom;
     if(sidebar.matches(APP_SHELL_SIDEBAR)&&(widgetRect.width<125||widgetRect.height<=0||
        widgetRect.top<logo.getBoundingClientRect().bottom-5)){
@@ -1658,6 +1763,7 @@
     document.addEventListener('visibilitychange', onVisibility);
   }
   function dispose() {
+    resetGauges();
     if (disposed) return;
     disposed = true;perfSample=null;
     observer?.disconnect();
@@ -1681,9 +1787,9 @@
     if (PAGE[RUNTIME_KEY]?.dispose === dispose) delete PAGE[RUNTIME_KEY];
   }
   PAGE[RUNTIME_KEY] = {
-    version: '3.11.60', dispose,beginPerformanceSample,endPerformanceSample,
+    version: '3.11.61', dispose,beginPerformanceSample,endPerformanceSample,
     diagnostics: () => ({
-      version: '3.11.60', ...placementReport,
+      version: '3.11.61', ...placementReport,
       hostConnected: host.isConnected,
       display: getComputedStyle(host).display,
       clockPresent: Boolean(shadow.querySelector('.clock')),
