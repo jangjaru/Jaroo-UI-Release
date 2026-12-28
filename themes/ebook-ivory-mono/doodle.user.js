@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO × AI · GPT Doodle 2
 // @namespace    jaroo.local.doodle.v2
-// @version      2.3.1
+// @version      2.3.2
 // @description  대화 여백에만 표시 · Alt+Shift+D 켜기/끄기 · Alt+Shift+I 설정과 도감 · 로컬 처리
 // @match        https://chatgpt.com/*
 // @noframes
@@ -702,9 +702,29 @@ function reaction(msgs,busy){
  if(!paused&&pref.idle&&now-cycleAt>=15000){cycle++;cycleAt=now}
  return pool[(turnNo+cycle)%pool.length]
 }
-function dock(main,mr,cr,vw,H,edges,msgs,action){
- if(!pref.duo||vw<=1360||mr.width<1100)return false
- let left=Math.max(0,mr.left),right=cr?.left??(mr.left+mr.right)/2-380
+// A canvas/site can resize the chat without ever resizing the outer window.
+function chatBounds(main,mr,edit,anchor,vw){
+ let left=Math.max(0,mr.left),right=Math.min(vw,mr.right)
+ const parents=new Set()
+ for(const node of [anchor,edit]){
+  if(!node||!main.contains(node))continue
+  for(let p=node.parentElement;p&&p!==main;p=p.parentElement){
+   if(parents.has(p))break
+   const r=rect(p)
+   if(!r||r.height<Math.min(250,mr.height*.45))continue
+   const known=p.matches('#thread,[data-testid="conversation-panel"],[data-testid="conversation-thread"],[data-panel-id*="chat"],[data-panel-group-direction] > [data-panel]')
+   const both=edit&&anchor&&p.contains(edit)&&p.contains(anchor)
+   if(!known&&!both&&!/^(auto|scroll)$/.test(getComputedStyle(p).overflowY))continue
+   if(!known&&!both&&p.closest('article,[data-message-author-role],form,pre'))continue
+   parents.add(p)
+   left=Math.max(left,r.left);right=Math.min(right,r.right)
+  }
+ }
+ return {left,right,parents}
+}
+function dock(main,mr,cr,vw,H,edges,msgs,action,left,end,column,obstructions){
+ if(!pref.duo||vw<=1360||end-left<1100||!cr||cr.left<left-2||cr.right>end+2)return false
+ const right=Math.min(cr.left,column)
  const obstacles=[]
  for(const node of edges){
   const r=rect(node);if(!r||r.left>=right)continue
@@ -717,7 +737,7 @@ function dock(main,mr,cr,vw,H,edges,msgs,action){
  const x=Math.round(left+20+(gap-w)/2),y=Math.round(H*.52),h=w*.64
  if(y-h/2<Math.max(76,mr.top)||y+h/2>mr.bottom)return false
  const hit=r=>r&&r.left<x+w+10&&r.right>x-10&&r.bottom>y-h/2-10&&r.top<y+h/2+10
- if(obstacles.some(hit)||hit(cr))return false
+ if(obstacles.some(hit)||obstructions.some(hit)||hit(cr))return false
  for(const n of msgs){
   const r=n.getBoundingClientRect()
   if(!hit(r))continue
@@ -731,14 +751,15 @@ function dock(main,mr,cr,vw,H,edges,msgs,action){
   if(!e||!main.contains(e)||e.closest('button,a,input,textarea,[contenteditable=true],iframe,aside,nav,[role=dialog],[role=menu],[data-ebook-outline-host],pre,table,img,canvas'))return false
  }
  render(0,action,x,y,w)
- return true
+ const painted=cast.getBoundingClientRect()
+ return painted.width>=1&&painted.left>=left+10&&painted.right<=right-10&&painted.bottom<=mr.bottom&&painted.top>=mr.top
 }
 
 const watch=new ResizeObserver(entries=>{
  if(!active||modal.open)return
- // Observing a newly visible message also produces an initial resize notification.
- // Never blank the entire layer just because the reading line changed.
- scroll()
+ // Re-evaluate before paint, including during divider drags.
+ cancelAnimationFrame(scrollFrame);scrollFrame=0;clearTimeout(timer);timer=0
+ refreshFace();layout()
 })
 const watched=new Set()
 function track(nodes){
@@ -776,18 +797,20 @@ function layout(){
  const edges=all('#stage-sidebar,#slate-sidebar,[data-testid=sidebar],aside,nav[aria-label],[data-ebook-outline-host],[data-testid*="side-panel"],[data-testid*="canvas-panel"],[role=complementary],[role=dialog],#jaroo-v4-quick-panel,iframe')
  const search=one('[data-ebook-outline-host]')?.shadowRoot
  if(search)edges.push(search.querySelector('.panel'))
- let L=Math.max(mr.left,0),R=Math.min(mr.right,vw)
+ const msgs=all(both,main).filter(n=>!n.closest(skip)&&!one(both,n))
+ const pane=chatBounds(main,mr,edit,msgs.at(-1),vw)
+ let L=pane.left,R=pane.right
  const protectedRects=[]
  for(const e of edges){
   const b=rect(e);if(!b||b.bottom<top||b.top>bottom)continue
   protectedRects.push(b)
   if(b.height<60||b.width<70)continue
   if(b.right<=L||b.left>=R)continue
-  if(b.right<=(L+R)/2)L=Math.max(L,b.right)
-  else if(b.left>=(L+R)/2)R=Math.min(R,b.left)
+  const center=cr?(cr.left+cr.right)/2:(L+R)/2
+  if(b.right<=center)L=Math.max(L,b.right)
+  else if(b.left>=center)R=Math.min(R,b.left)
   else{L=R;break}
  }
- const msgs=all(both,main).filter(n=>!n.closest(skip)&&!one(both,n))
  const visible=[],anchors=[],boxes=new Map()
  let a=cr?.left??Infinity,b=cr?.right??-Infinity
  for(let k=msgs.length-1;k>=0;k--){
@@ -809,13 +832,13 @@ function layout(){
   const z=rect(item)
   if(z&&z.width>180&&z.width<mr.width*.95){a=Math.min(a,z.left);b=Math.max(b,z.right);anchors.push(item)}
  }
- track([main,comp,...edges,...visible.slice(0,5),...anchors])
+ track([main,comp,edit,...pane.parents,...edges,...visible.slice(0,5),...anchors])
  // A short right-aligned user bubble cannot define the whole reading column.
- const half=cr?cr.width/2:Math.min(380,mr.width*.37),cx=cr?(cr.left+cr.right)/2:(mr.left+mr.right)/2
+ const half=cr?cr.width/2:Math.min(380,(R-L)*.37),cx=cr?(cr.left+cr.right)/2:(L+R)/2
  a=Math.min(a,cx-half);b=Math.max(b,cx+half)
  const busy=!!rect(one('[data-testid="stop-button"],[data-testid="stop-streaming-button"],button[aria-label="Stop generating"],button[aria-label="응답 생성 중지"]')) 
  const action=reaction(msgs,busy)
- const docked=dock(main,mr,cr,vw,H,edges,visible,action)
+ const docked=dock(main,mr,cr,vw,H,edges,visible,action,L,R,a,protectedRects)
  if(!docked)clearSlot(cast)
  state='대화 또는 입력창의 여백 확인 중'
  if((!visible.length&&(msgs.length||!cr||!edit))||!isFinite(a)||b<=a||bottom-top<120||R<=L){slots.slice(1).forEach(clearSlot);follow=null;return}
@@ -1018,7 +1041,7 @@ function settings(){
  const selected=act>=0?act:0
  modal.replaceChildren();modal.setAttribute('aria-label','두들 설정과 도감')
  const h=el('header',modal)
- el('strong',h,'JAROO × AI  /  DOODLE 2.3.1')
+ el('strong',h,'JAROO × AI  /  DOODLE 2.3.2')
  el('button',h,'닫기  ×').onclick=()=>modal.close()
  el('div',modal,(pref.on?state:'두들 꺼짐')+' · 자루 로고 '+faceStatus,'note')
  const row=()=>el('div',modal,null,'row')
