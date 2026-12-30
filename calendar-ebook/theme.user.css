@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo Google Calendar E-Book
 @namespace    jaroo.calendar.ebook
-@version      0.9.3
+@version      0.9.4
 @description  Cool E-Ink Graph Paper · paired with Calendar E-Book Companion
 @author       Jaroo
 @license      UNLICENSED
@@ -1444,9 +1444,9 @@ html:not([data-jaroo-calendar-theme="ebook"]) [data-jaroo-cal-kind-fallback]{dis
    align-items:center!important;justify-content:center!important;gap:0!important;padding-block:3px!important;
  }
  html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-month-grid] [data-jd-day]>span[aria-hidden="true"]{font-size:13px!important;font-weight:650!important}
- html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-month-grid] h2[data-datekey][data-jaroo-cal-today-ring="true"]:not([data-jaroo-cal-month-today-cell]){
-   min-width:32px!important;height:27px!important;line-height:1!important;margin-block:1px 0!important;
-   background-size:32px 27px!important;border-radius:0!important;
+ html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-month-grid] h2[data-datekey][data-jaroo-cal-date-label][data-jaroo-cal-today-label][data-jaroo-cal-today-ring="true"]:not([data-jaroo-cal-month-today-cell]){
+   min-inline-size:32px!important;height:27px!important;line-height:1!important;margin-block:1px 0!important;
+   background-size:30px 25px!important;border-radius:0!important;
  }
 }
 @media screen and (min-width:1050px) and (min-height:650px) and (forced-colors:none){
@@ -1468,7 +1468,8 @@ html:not([data-jaroo-calendar-theme="ebook"]) [data-jaroo-cal-kind-fallback]{dis
  html[data-jaroo-calendar-theme="ebook"] [data-jw-paper] [data-jw-hours] > div {
    background:linear-gradient(#77859a88,#77859a88) right top/6px 1px no-repeat!important;
  }
- html[data-jaroo-calendar-theme="ebook"] [data-jw-paper] [data-jw-today]:not(:focus-visible):not(:hover){
+ html[data-jaroo-calendar-theme="ebook"] [data-jw-paper] [role="columnheader"] h2 button[data-jw-today]:not(:focus-visible):not(:hover){
+   box-shadow:none!important;
    background-color:transparent!important;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2027%22%3E%3Cellipse%20cx%3D%2216%22%20cy%3D%2213.5%22%20rx%3D%2214.8%22%20ry%3D%2212%22%20transform%3D%22rotate%28-8%2016%2013.5%29%22%20stroke%3D%22%23141e36%22%20stroke-width%3D%221.6%22%20fill%3D%22%2365f5c4%22%2F%3E%3C%2Fsvg%3E")!important;background-repeat:no-repeat!important;
    background-position:center!important;background-size:100% 94%!important;color:#141e36!important;border-radius:0!important;
  }
