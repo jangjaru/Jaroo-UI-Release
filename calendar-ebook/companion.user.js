@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.7.0
+// @version      0.7.1
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.7.0 · 2026-12-30
+ * Jaroo Calendar E-Book v0.7.1 · 2026-12-30
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -280,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.7.0';
+  const VERSION = '0.7.1';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -2900,7 +2900,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.7.0') { notes.push('E-Book v0.7.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.7.1') { notes.push('E-Book v0.7.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3230,7 +3230,7 @@
       if(hdrPopupOpen&&(!hdrPreviousGap||hdrPreviousGap.left!==hdrGap.left||hdrPreviousGap.headerBottom!==hdrGap.headerBottom))hdrClosePopup();
       if(hdrMode!=='compact')hdrClosePopup();
       hdrHost.style.left=`${hdrGap.left}px`;hdrHost.style.top=`${hdrGap.top}px`;
-      hdrSetMode(hdrMode);hdrHost.style.visibility='visible';hdrReason='ready';
+      hdrSetMode(hdrMode);hdrHost.style.visibility='visible';hdrReason='ready';try{inkCalendar.header(hdrShadow,hdrGap,hdrWidths[hdrMode],hdrHeaderBox)}catch{}
     }
     function hdrUpdateSafe() {
       try { hdrUpdate(); }
@@ -3756,8 +3756,11 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       for(const r of records)if(r.date&&!r.isRange)byDay.set(r.date,byDay.has(r.date)?null:r);
       let count=0;
       for(const d of dates){
-        const r=byDay.get(d.date),leaf=d.labels[0];
-        if(!r||!leaf||leaf.childElementCount||!leaf.isConnected||leaf.closest(EVENT)||!leaf.closest('[role="gridcell"]'))continue;
+        const r=byDay.get(d.date);
+        if(!r)continue;
+        const direct=d.cell?.matches('[data-datekey][data-jaroo-cal-date-label]')&&Model.decodeDateKey(d.cell.getAttribute('data-datekey'))===d.date;
+        const leaf=direct?d.cell:d.labels[0];
+        if(!r||!leaf||leaf.childElementCount||!leaf.isConnected||leaf.closest(EVENT)||!leaf.closest('[data-jaroo-cal-month-grid]'))continue;
         const id=motif(r);
         if(id){mark(leaf,'data-jdcal-art',String(id));byDay.delete(d.date);if(++count>=12)break}
       }
@@ -3779,6 +3782,41 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       const soon=pending.find(a=>a.meeting&&a.start-minute<=10);
       const mode=collision?5:soon?1:current.some(a=>a.meeting)?11:weekend?9:minute<540?0:minute>=720&&minute<780?6:minute>=1050&&minute<1200?7:rows.length>=5?4:!next&&!current.length?8:10;
       return {mode,next,remaining:pending.length};
+    }
+    let strip,stripPose,stripClock,stripFill,stripNote,stripWalker,room=0;
+    function header(root,gap,width,rect){
+      room=gap.width-width-32;
+      if(!strip){
+        strip=el('div');strip.style.cssText='position:fixed;pointer-events:none;align-items:center;gap:8px;overflow:hidden;color:#192546;font-size:11px;line-height:15px';
+        strip.setAttribute('aria-hidden','true');
+        stripPose=el('img');stripPose.style.cssText='height:100%;width:80px;object-fit:contain';
+        const body=el('div');body.style.cssText='flex:1;min-width:0;padding:0 8px 0 0';
+        stripClock=el('b');stripClock.style.cssText='display:block;white-space:nowrap;font-size:10px';
+        stripNote=el('div');stripNote.style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600';
+        const track=el('div');track.style.cssText='position:relative;margin:3px 0;height:7px;border-radius:3px;background:#d4dcdf;box-shadow:inset 0 1px 2px #19254640';
+        stripFill=el('div');stripFill.style.cssText='height:100%;border-radius:3px;background:linear-gradient(#bcffef,#68efd1 42%,#25b89d 95%)';
+        stripWalker=el('img');stripWalker.style.cssText='position:absolute;width:16px;bottom:6px;transform:translateX(-50%)';
+        track.append(stripFill,stripWalker);body.append(stripClock,track,stripNote);strip.append(stripPose,body);
+      }
+      if(strip.parentNode!==root)root.append(strip);
+      const w=Math.min(330,room),h=Math.min(55,rect.height-4);
+      room=h<46?0:w;
+      strip.style.width=Math.max(0,w)+'px';strip.style.height=h+'px';
+      strip.style.left=(gap.right-w)+'px';strip.style.top=(rect.top+(rect.height-h)/2)+'px';
+      refreshStrip();
+    }
+    function refreshStrip(){
+      if(!strip)return;
+      const visible=playing&&active&&room>=220&&!railHost?.isConnected&&!!pose;
+      strip.style.display=visible?'flex':'none';
+      if(!visible)return;
+      if(pose.src&&stripPose.src!==pose.src)stripPose.src=pose.src;
+      const walker=bar.firstChild;
+      if(stripWalker.src!==walker.src)stripWalker.src=walker.src;
+      stripFill.style.width=bar.style.width;
+      stripWalker.style.left=walker.style.left;
+      set(stripClock,'TODAY  '+clock.textContent);
+      set(stripNote,note.textContent+(room>=280?'  ·  '+line.textContent.replace('화면 기준 · ','').split(' · ')[0]:''));
     }
     let card,railHost,wrap,mini,pose,prop,clock,bar,line,note,check,ghost,summary,legend;
     let shown=-1,lastIcon=0,burstTimer,minuteTimer,actionTimer,hoverTimer,dragFrame,px,py,press,dragging=false,over=null,action=-1,mode=10,nextIcon=0,playing=false,queued=0;
@@ -3844,13 +3882,14 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       const i=action>=0?action:mode,scene=scenes[i],id=over||((action<0&&[8,10,11].includes(i))?nextIcon:0)||scene[2];
       if(lastIcon!==id){prop.src=icon(id);lastIcon=id}
       if(shown===i)return;
-      shown=i;set(note,scene[1]);clearTimeout(burstTimer);
+      shown=i;set(note,scene[1]);refreshStrip();clearTimeout(burstTimer);
       let k=0;
       function frame(){
         if(!playing||document.hidden||disposed||i!==shown)return;
         const src=image(JarooDuo.draw(scene[0],.67+k*.16,k===1?.4:0,reduce.matches));
         if(!mini.hidden)mini.src=src;
         pose.src=src;
+        if(strip&&strip.style.display==='flex')stripPose.src=src;
         if(!reduce.matches&&++k<7)burstTimer=setTimeout(frame,155);
       }
       frame();
@@ -3870,13 +3909,13 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       set(line,known?'화면 기준 · 오늘 '+today.length+'건 · 시작 전 '+result.remaining+'건':'오늘 일정이 화면에 없어');
       set(summary,next?'다음 일정까지 '+(next.start-minute)+'분':'서울 시간 · 확인된 시작 시각 기준');
       mini.title=[line.textContent,summary.textContent,'클릭해서 오늘·다음 열기'].join(' / ');
-      paint();minuteTimer=setTimeout(tick,60100-now.getTime()%60000);
+      paint();refreshStrip();minuteTimer=setTimeout(tick,60100-now.getTime()%60000);
     }
     function sync(){
       if(disposed||!shadow||!document.body)return;
       init();playing=enabled&&active&&!document.hidden;
       card.hidden=!playing;
-      if(!playing){mini.hidden=true;railHost.remove();clearTimeout(minuteTimer);clearTimeout(burstTimer);shown=-1;return}
+      if(!playing){refreshStrip();mini.hidden=true;railHost.remove();clearTimeout(minuteTimer);clearTimeout(burstTimer);shown=-1;return}
       place();tick();
     }
     function queue(){if(!queued&&!disposed&&!document.hidden)queued=requestAnimationFrame(()=>{queued=0;try{sync()}catch{railHost?.remove()}})}
@@ -3924,7 +3963,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       const b=e.target.closest?.('button,[role=button]');
       if(playing&&b&&/^(저장|Save)$/i.test((b.getAttribute('aria-label')||b.textContent).trim()))armed=performance.now()+8000;
     },true);
-    return {notice,decorate,queue,dispose(){playing=false;finish();railHost?.remove();cancelAnimationFrame(queued);[minuteTimer,hoverTimer,actionTimer,burstTimer].forEach(clearTimeout)}};
+    return {header,notice,decorate,queue,dispose(){playing=false;finish();railHost?.remove();cancelAnimationFrame(queued);[minuteTimer,hoverTimer,actionTimer,burstTimer].forEach(clearTimeout)}};
   })();
 
   window[RUNTIME]=runtime;
