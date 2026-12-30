@@ -2098,7 +2098,7 @@ margin-inline:auto!important;
 
 @media (forced-colors:none){:root:root{--eb-font:var(--jd-body)!important;--eb-mono:var(--jd-body)!important;--eb-paper:var(--jd-sheet)!important;--eb-notebook-grid:var(--jd-grid)!important}
 html body :is(main,[role="main"],[role="dialog"],#stage-sidebar) :is(h1,h2,h3,h4,h5,h6,[role=heading],[data-d-component=title]){font-family:var(--jd-heading)!important;font-weight:700!important}
-html body :is(main,[role="main"],[role="dialog"]) h1{font-family:var(--jd-heading)!important;font-weight:800!important}
+html body :is(main,[role="main"],[role="dialog"],#stage-sidebar) h1:is(h1,[role=heading]){font-family:var(--jd-heading)!important;font-weight:800!important}
 html body main :is(h1,h2,h3,h4,h5,h6) :is(span,b,mark,strong){font-family:inherit!important;font-weight:inherit!important}
 html body #prompt-textarea{font-family:var(--jd-body)!important}}
 }
