@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.10.0
+// @version      0.10.1
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -13,7 +13,7 @@
 /* JAROO DOODLE 2.1.0 | design/v2.1.0 @ 08178129cf928e10e78097a8d609e0e9a0ae4e0b */
 
 /*
- * Jaroo Calendar E-Book v0.10.0 · 2026-12-30
+ * Jaroo Calendar E-Book v0.10.1 · 2026-12-30
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -281,7 +281,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.10.0';
+  const VERSION = '0.10.1';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -289,7 +289,7 @@
   const eventStyles = new Map(), marked = new Set(), ownedMarkers=new WeakMap(), dateCache = new WeakMap(), textRenderCache = new WeakMap();
   let markerPlan = null, layoutSnapshot=null, layoutDirty=true, layoutProbeNeeded=false;
   let moreRequestUntil=0, moreOpenLastScan=false;
-  const perfStats={totalScanMs:0,scans:0,layoutScans:0,layoutReuses:0,morePasses:0,moreSkipped:0,lastMs:0,maxMs:0,lastQueueMs:0,coalesced:0,scrollDeferred:0,geometryReuses:0,geometryFallbacks:0};
+  const perfStats={popupOnlyScans:0,totalScanMs:0,scans:0,layoutScans:0,layoutReuses:0,morePasses:0,moreSkipped:0,lastMs:0,maxMs:0,lastQueueMs:0,coalesced:0,scrollDeferred:0,geometryReuses:0,geometryFallbacks:0};
   let moreProbe = { textCandidates:0, gridAnchoredCandidates:0, verifiedOverlays:0, rowCandidates:0 };
   let roots = [], grids = [], records = [], coverage = new Set(), stats = {}, selectedDay = null;
   let enabled = true, semanticEnabled = true, disposed = false, pending = 0, recoveryTimer = 0, scanNumber = 0, dirty = true;
@@ -913,7 +913,16 @@
     return [[host,'data-jaroo-cal-task-hover','true'],[slot,'data-jaroo-cal-task-slot','true'],[control,'data-jaroo-cal-task-control','true']];
   }
 
-  function paintRecord(record,presentation=eventPresentation(record)) {
+  const paintOps={mark,removeMarker,rememberStyle,restoreStyle,fallbackKindBadge};
+  function batchPaint(items,presentations){
+    const edits=[];
+    const ops={};
+    for(const [key,fn] of Object.entries(paintOps))ops[key]=(...args)=>edits.push([fn,args]);
+    for(const item of items)paintRecord(item,presentations?.get(item),ops);
+    for(const [fn,args] of edits)fn(...args);
+  }
+  function paintRecord(record,presentation=eventPresentation(record),ops=paintOps) {
+    const {mark,removeMarker,rememberStyle,restoreStyle,fallbackKindBadge}=ops;
     const node=record.node;
     let nativeDone=false;
     if(!record.semantic?.status)try{nativeDone=nativeCompletionPaint(record);}catch(_){/* Native state detection is optional. */}
@@ -933,8 +942,9 @@
     }
     if(record.owner&&record.owner!==node&&record.owner.hasAttribute('data-eventid'))mark(record.owner,'data-jaroo-cal-event-ready');
     for (const titleNode of record.titleNodes) { mark(titleNode, 'data-jaroo-cal-title'); }
+    let timeLeaves=[];
     try{
-      const timeLeaves=eventTimeLeaves(record);
+      timeLeaves=eventTimeLeaves(record);
       for(const leaf of timeLeaves)mark(leaf,'data-jaroo-cal-event-time');
       const display=leadingTimeDisplay(record,timeLeaves);
       let shown=null;
@@ -972,7 +982,7 @@
       if(week)mark(node,'data-jd-week');
       if(week||isMonthCalendarView()){
         const t=firstKindText(record);
-        if(t&&t!==node&&!t.childElementCount&&t.matches('span,div')&&!t.hasAttribute('data-jaroo-cal-event-time')&&!t.closest('button[aria-haspopup],[role=checkbox],[contenteditable=true]')){
+        if(t&&t!==node&&!t.childElementCount&&t.matches('span,div')&&!timeLeaves.includes(t)&&!t.hasAttribute('data-jaroo-cal-event-time')&&!t.closest('button[aria-haspopup],[role=checkbox],[contenteditable=true]')){
           mark(t,'data-jd-text');mark(node,'data-jd-subject');
         }
       }
@@ -1239,7 +1249,7 @@
   // Require TWO independent compact tagged event controls inside the same
   // visible dialog+gridcell. This avoids coloring a single event's detail card.
   function paintNativeGridDialogMore() {
-    let painted = 0, popups = 0, discoveredRows = 0;
+    const ready=[];let painted = 0, popups = 0, discoveredRows = 0;
     for (const dialog of document.querySelectorAll('[role="dialog"]')) {
       if (!popupRendered(dialog) || dialog.closest('#jaroo-calendar-companion-v1')) continue;
       const box = dialog.getBoundingClientRect();
@@ -1270,18 +1280,18 @@
           titleConfidence: 2, semantic: info.semantic,
           nativeColor: originalColor(button), deadline: false, priority: false
         };
-        paintRecord(record);
+        ready.push(record);
         if (++painted >= CONFIG.maxEvents) break;
       }
       if (painted >= CONFIG.maxEvents) break;
     }
-    return { painted, popups, discoveredRows };
+    batchPaint(ready);return { painted, popups, discoveredRows };
   }
-  function paintMorePlainRows() {
+  function paintMorePlainRows(nested=paintNativeGridDialogMore()) {
     if (!isMonthCalendarView()) return 0;
     // Prefer the verified live dialog/gridcell path. Keep the previous
     // portal/plain-row adapter only for Calendar variants without this layout.
-    const nested = paintNativeGridDialogMore();
+
     if (nested.popups) {
       moreProbe = { textCandidates:nested.discoveredRows,
         gridAnchoredCandidates:nested.discoveredRows,
@@ -1721,7 +1731,7 @@
     }).slice(0,12);
     let header=null,month=null;
     for(const node of headers){
-      const labels=exactChromeLabels(node,hdrIsMonthLabel,cache,500);
+      const labels=exactChromeLabels(node,hdrPeriod,cache,500);
       if(labels.length===1){header=node;month=labels[0];break;}
     }
     header=header||headers.find(n=>n.matches('[role="banner"]'))||headers[0]||null;
@@ -2383,6 +2393,46 @@
     });
   }
 
+  let popupMarks=new Set(),popupOnly=false,wideProbe=false;
+  function paintOverlay(){
+    const base=markerPlan;
+    markerPlan=new Map();
+    const previous=popupMarks;
+    let count=0;
+    try{
+      if(popupWorkNeeded()){
+        perfStats.morePasses++;
+        const native=paintNativeGridDialogMore();
+        if(native.popups)count=paintMorePlainRows(native);
+        else{
+          count=paintMorePopup();
+          moreProbe={textCandidates:0,gridAnchoredCandidates:0,verifiedOverlays:0,rowCandidates:count};
+          // Only a late, nonstandard More portal needs the broad text fallback.
+          if(!count&&(wideProbe||moreOpenLastScan||!moreRequestUntil||performance.now()>=moreRequestUntil))count=paintMorePlainRows(native);
+        }
+      }else perfStats.moreSkipped++;
+      if(!count)moreProbe={textCandidates:0,gridAnchoredCandidates:0,verifiedOverlays:0,rowCandidates:0};
+      popupMarks=new Set(markerPlan.keys());
+      if(base){
+        for(const [n,attrs] of markerPlan){
+          if(!base.has(n))base.set(n,attrs);
+          else for(const name of attrs)base.get(n).add(name);
+        }
+      }else{
+        for(const n of previous){
+          const attrs=markerPlan.get(n);
+          if(!n.isConnected||!attrs){removeKindFallback(n);cleanupNode(n);continue}
+          for(const name of ownedMarkers.get(n)||[])if(!attrs.has(name))removeMarker(n,name);
+          if(!attrs.has('data-jaroo-cal-color'))restoreStyle(n);
+          const fallback=kindFallbacks.get(n);
+          if(fallback&&!popupMarks.has(fallback.badge))removeKindFallback(n)
+        }
+      }
+      moreOpenLastScan=count>0;
+      if(count)moreRequestUntil=0;
+      return count;
+    }finally{markerPlan=base;wideProbe=false}
+  }
   function collect() {
     scanNumber++;
     grids=[...new Set(roots.flatMap(root=>[...root.querySelectorAll('[role="grid"]')]))]
@@ -2413,7 +2463,7 @@
         layoutSnapshot=layoutOK?rememberLayout(dates):null;layoutDirty=!layoutOK;
       }
       for(const [el,key,val] of weekMarks)mark(el,key,val);
-      for(const record of collected)paintRecord(record,presentations.get(record));
+      batchPaint(collected,presentations);
       records=Model.deduplicate(collected);
       try{inkCalendar.decorate(dates)}catch{}
       currentCounts=collectDayCounts(records,coverage,projectFocus,categoryFocus);
@@ -2427,15 +2477,7 @@
           if(count>0)mark(label,'data-jaroo-cal-density',String(count<=2?1:count<=4?2:count<=6?3:4));
         }
       }
-      if(popupWorkNeeded()){
-        perfStats.morePasses++;
-        morePopupPainted=paintMorePopup();
-        morePopupPainted+=paintMorePlainRows();
-      }else{
-        perfStats.moreSkipped++;
-        moreProbe={textCandidates:0,gridAnchoredCandidates:0,verifiedOverlays:0,rowCandidates:0};
-      }
-      moreOpenLastScan=morePopupPainted>0;
+      morePopupPainted=paintOverlay();
       reconcileMarkers();
     }finally{markerPlan=null;}
     panelRevision++;
@@ -2800,7 +2842,7 @@
     const start=profileStart;profileStart=null;
     if(!show||disposed||document.hidden)return;
     showDiagnostics();const area=shadow.getElementById('jaroo-cal-diagnostic-text');
-    const counters={};for(const k of ['scans','layoutScans','layoutReuses','morePasses','moreSkipped','coalesced','scrollDeferred','geometryReuses','geometryFallbacks'])counters[k]=perfStats[k]-start.counters[k];
+    const counters={};for(const k of ['scans','popupOnlyScans','layoutScans','layoutReuses','morePasses','moreSkipped','coalesced','scrollDeferred','geometryReuses','geometryFallbacks'])counters[k]=perfStats[k]-start.counters[k];
     area.value=JSON.stringify({...makeDiagnostics(),sample:{elapsedMs:Math.round(performance.now()-start.at),...counters,scriptScanMs:Math.round((perfStats.totalScanMs-start.total)*100)/100,note:'Local passive sample; no extra scans, no FPS or CPU claim.'}},null,2);
     announce('8초 성능 진단을 완료했어.');
   }
@@ -2934,7 +2976,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.10.0') { notes.push('E-Book v0.10.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.10.1') { notes.push('E-Book v0.10.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -2981,6 +3023,14 @@
   // BEGIN_JAROO_HEADER_LEGEND
   // HEADER_LEGEND_BEGIN -- independent native-header presentation only.
   // No calendar reads, native DOM relocation, network calls, or frame polling.
+  // Accept a date range only in the main header, never when decoding a calendar cell.
+  function hdrPeriod(value){
+    const v=String(value||'').normalize('NFKC').replace(/[\u200e\u200f\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim();
+    if(hdrIsMonthLabel(v))return true;
+    if(!/\/week(?:\/|$)/.test(location.pathname)&&document.body?.getAttribute('data-viewkey')!=='WEEK')return false;
+    return /^(?:19[7-9]\d|20\d{2}|21\d{2})년\s*(?:0?[1-9]|1[0-2])월\s*[-–—―~∼〜]\s*(?:(?:19[7-9]\d|20\d{2}|21\d{2})년\s*)?(?:0?[1-9]|1[0-2])월$/.test(v)||
+      /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: \d{4})?\s*[-–—]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}$/i.test(v)
+  }
   function hdrIsMonthLabel(hdrValue) {
     const hdrText = String(hdrValue || '').replace(/\s+/g, ' ').trim();
     return /^(?:19[7-9]\d|20\d{2}|21\d{2})년\s*(?:[1-9]|1[0-2])월$/.test(hdrText) ||
@@ -3175,7 +3225,7 @@
       for (const hdrCandidateHeader of hdrHeaders) {
         if (!hdrRendered(hdrCandidateHeader) || hdrCandidateHeader.closest('[aria-hidden="true"]')) continue;
         const hdrCheck = hdrNodeValue => !hdrNodeValue.closest('[role="grid"],[data-eventid]') &&
-          hdrIsMonthLabel(hdrNodeValue.textContent) && hdrRendered(hdrNodeValue);
+          hdrPeriod(hdrNodeValue.textContent) && hdrRendered(hdrNodeValue);
         let hdrCandidates = [...hdrCandidateHeader.querySelectorAll('h1,h2,[role="heading"]')].filter(hdrCheck);
         hdrCandidates = hdrCandidates.filter(hdrNodeValue => !hdrCandidates.some(hdrOther => hdrOther !== hdrNodeValue && hdrNodeValue.contains(hdrOther)));
         if (!hdrCandidates.length) hdrCandidates = [...hdrCandidateHeader.querySelectorAll('span,div')].slice(0, 240)
@@ -3233,6 +3283,10 @@
       for (const hdrNodeValue of hdrBlockerNodes) {
         if (hdrNodeValue === hdrAnchor || hdrAnchor.contains(hdrNodeValue)) continue;
         const hdrRect = hdrNodeValue.getBoundingClientRect();
+        if(hdrRect.left>=hdrBox.right-1&&hdrRect.left<=hdrBox.right+52&&hdrRect.width<125&&
+          /^(?:\d{1,2}\s*(?:번째\s*)?주(?:차)?|week\s*\d{1,2})$/i.test(text(hdrNodeValue.textContent))){
+          hdrBox.right=hdrRect.right;continue;
+        }
         if (hdrNodeValue.contains(hdrAnchor)) { hdrBox.right = Math.max(hdrBox.right, hdrRect.right); continue; }
         hdrBlockers.push(hdrRect);
       }
@@ -3381,14 +3435,30 @@
   const observer=new MutationObserver(changes=>{
     if(disposed||document.hidden)return;
     try{inkCalendar.notice(changes)}catch{}
-    let relevant=false,layout=false,geometry=false;
+    let relevant=false,layout=false,geometry=false,portal=false;
+    const hot=isMonthCalendarView()&&(moreOpenLastScan||performance.now()<moreRequestUntil);
+    const dialog='[role="dialog"],[role="listbox"],[data-jaroo-cal-surface="more"]';
     for(const change of changes){
+      if(hot){
+        const n=change.target instanceof Element?change.target:change.target.parentElement;
+        const layer=n?.closest(dialog);
+        const isPortal=v=>v instanceof Element&&(v.matches(dialog)||v.querySelector(dialog))&&
+          !v.matches('main,[role="main"],[data-datekey]')&&!v.querySelector('main,[role="main"],[data-datekey]')&&
+          (popupMarks.has(v)||v.querySelector('[role="gridcell"],[data-eventid]')||v.matches('[role="listbox"]'));
+        if((layer&&(popupMarks.has(layer)||isPortal(layer)))||
+           (change.type==='childList'&&[...change.addedNodes,...change.removedNodes].every(isPortal))){
+          portal=true;continue
+        }
+      }
+      if(change.type==='childList'&&change.addedNodes.length+change.removedNodes.length&&
+        [...change.addedNodes,...change.removedNodes].every(n=>n instanceof Element&&n.matches(OWN_UI)))continue;
       if(!mutationRelevant(change))continue;
       relevant=true;
       if(eventTextOnly(change))continue;
       if(eventVisualOnly(change)){geometry=true;continue;}
       layout=true;break;
     }
+    if(portal&&!relevant)scheduleScan({layout:false,overlay:true});
     if(relevant)scheduleScan({layout,geometry,immediate:route!==location.pathname+location.search||roots.some(root=>!root.isConnected)});
   });
   function syncContext() {
@@ -3428,11 +3498,13 @@
   }
   function scheduleScan(options={}){
     if(disposed)return;
-    const wasDirty=dirty;dirty=true;
+    const wasDirty=dirty;
+    popupOnly=!!options.overlay&&(!wasDirty||popupOnly);
+    dirty=true;
     if(options.layout!==false)layoutDirty=true;
     if(options.geometry)layoutProbeNeeded=true;
     if(document.hidden)return;
-    if(layoutDirty||options.immediate)syncFastPaint(true);
+    if(!popupOnly&&(layoutDirty||options.immediate))syncFastPaint(true);
     if(options.immediate)scanUrgent=true;
     if(queuedAt===null)queuedAt=performance.now();
     if(pending){perfStats.coalesced++;return;}
@@ -3465,7 +3537,15 @@
       if(!sameNodes(next,roots)){layoutDirty=true;layoutSnapshot=null;}
       roots=next;
       if(!document.body)return;
-      collect();lastError='';dirty=false;perfStats.scans++;
+      const local=popupOnly&&!layoutDirty&&layoutSnapshot&&isMonthCalendarView()&&
+        !layoutProbeNeeded&&grids.length&&grids.every(g=>g.isConnected)&&
+        records.every(r=>r.node?.isConnected)&&!lastError;
+      popupOnly=false;
+      if(local){
+        try{scanNumber++;stats.morePopupPainted=paintOverlay();perfStats.popupOnlyScans++}
+        catch(_){collect()}
+      }else collect();
+      lastError='';dirty=false;perfStats.scans++;
       if(moreOpenLastScan&&moreAfterClick){clearTimeout(moreAfterClick);moreAfterClick=0;}
     }catch(_){
       records=[];coverage.clear();currentCounts.clear();stats={};panelRevision++;layoutSnapshot=null;layoutDirty=true;
@@ -4468,11 +4548,12 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     if(!node||node.closest(OWN_UI))return;
     const more=isMonthCalendarView()&&isMoreTrigger(node);
     if(more||moreOpenLastScan||node.closest('[data-jaroo-cal-surface="more"]')){
-      moreRequestUntil=performance.now()+1500;scheduleScan({immediate:true});
+      moreRequestUntil=more?performance.now()+1500:0;
+      scheduleScan({layout:false,overlay:true});
       // Only a genuine More activation retains the late portal fallback.
       if(more){
         clearTimeout(moreAfterClick);
-        moreAfterClick=setTimeout(()=>{moreAfterClick=0;scheduleScan();},550);
+        moreAfterClick=setTimeout(()=>{moreAfterClick=0;if(!moreOpenLastScan){wideProbe=true;scheduleScan({layout:false,overlay:true});}},550);
       }
     }else if(node.closest('[role="banner"],header,[data-jaroo-cal-surface="sidebar"],[role="complementary"]')||
         (inRoots(node)&&!node.closest(EVENT))){
@@ -4495,7 +4576,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     if(old.font!==displayPrefs.font||old.kind!==displayPrefs.kind){uiSignature='';scheduleScan({immediate:true});renderUI();}
     else if(old.contrast!==displayPrefs.contrast){uiSignature='';scheduleScan({immediate:true,layout:false});}
   });
-  listen(window,'focus',()=>scheduleScan());
+  listen(window,'focus',()=>scheduleScan({layout:false,geometry:true}));
   listen(window,'pageshow',()=>scheduleScan({immediate:true}));
   listen(window,'popstate',()=>scheduleScan({immediate:true}));
   if(window.navigation)listen(window.navigation,'currententrychange',()=>{
@@ -4518,7 +4599,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     if(!node||!inRoots(node)||node.closest(EVENT)||node.closest('[role="dialog"],[role="menu"]'))return;
     scanNumber++;
     const info=dateInfo(node);
-    if(info){selectedDay=info.date;scheduleScan({immediate:true});}
+    if(info){selectedDay=info.date;if(!isMoreTrigger(node))scheduleScan({immediate:true});}
   },true);
   // Start observing immediately, including late/replaced main roots. The
   // first scan waits for a rendering frame instead of document-idle.

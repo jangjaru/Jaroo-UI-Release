@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         Jaroo Google Calendar E-Book
 @namespace    jaroo.calendar.ebook
-@version      0.10.0
+@version      0.10.1
 @description  Cool E-Ink Graph Paper · paired with Calendar E-Book Companion
 @author       Jaroo
 @license      UNLICENSED
@@ -43,8 +43,8 @@
 /* Light appearance is selected in Google Calendar itself. No layout,
    event text, native date/colour data, or click targets are rewritten. */
 html[data-jaroo-calendar-theme="ebook"] {
-  /* Companion 0.10.0 checks this compatibility value exactly. */
-  --jaroo-cal-style-version: 0.10.0;
+  /* Companion 0.10.1 checks this compatibility value exactly. */
+  --jaroo-cal-style-version: 0.10.1;
   --jaroo-cal-bg:#EFF1F2;
   --jaroo-cal-sidebar:#E7EAEB;
   --jaroo-cal-surface:#F5F6F6;
@@ -1506,7 +1506,11 @@ html:not([data-jaroo-calendar-theme="ebook"]) [data-jaroo-cal-kind-fallback]{dis
 
 @media (forced-colors:none){html[data-jaroo-calendar-theme="ebook"]{--jaroo-cal-font:var(--jd-body);--jaroo-cal-bg:var(--jd-sheet);--jaroo-cal-sidebar:var(--jd-sheet);--jaroo-cal-surface:var(--jd-field)}
 html[data-jaroo-calendar-theme="ebook"] :is([data-jaroo-cal-month-title=true],[role=dialog] h2,[role=banner] h1){font-family:var(--jd-heading)!important;font-weight:700!important}
-html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-month-title=true]{font-weight:800!important}
+html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-month-title][data-jaroo-cal-month-title]{
+ font-family:var(--jd-heading)!important;font-weight:800!important;
+ background-image:linear-gradient(transparent 51%,#d9ff83 51% 92%,transparent 92%)!important;
+ background-repeat:no-repeat!important;
+}
 html[data-jaroo-calendar-theme="ebook"] [data-jaroo-cal-event=true] [data-jd-text]{font-family:var(--jd-body)!important}
 @media (prefers-reduced-motion:reduce){[data-jdcal-art]::after{animation:none!important}}}
 }
