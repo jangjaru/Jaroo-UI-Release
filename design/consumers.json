@@ -5,7 +5,7 @@
     {
       "service": "ChatGPT",
       "branch": "main",
-      "rollback": "ef24b6918f727437cd25c15e0f7dd59bed6f81e8",
+      "rollback": "f3618212f7380e8df9a5b0eba5a0e440bb320829",
       "files": [
         {
           "path": "themes/ebook-ivory-mono/chat-ink.user.js",
@@ -39,16 +39,16 @@
         },
         {
           "path": "themes/ebook-ivory-mono/theme.user.css",
-          "version": "0.4.1",
+          "version": "0.4.2",
           "catalog": false,
-          "sha256": "7386aa879463edded335618d97cb764c164725b5581df7b39cbfda67612cf465"
+          "sha256": "314efd46d9e8b271d45230daf22206dd7d9f5c80d60b4f34cc8098a3c2949701"
         }
       ]
     },
     {
       "service": "Google Calendar",
       "branch": "calendar-ebook-v0.1",
-      "rollback": "5156431c179b175b3847b4b185e515dfac7068bf",
+      "rollback": "92d0a374cd30ea48d37541853aae19499cf84cd7",
       "files": [
         {
           "path": "calendar-ebook/companion.user.js",
@@ -58,9 +58,9 @@
         },
         {
           "path": "calendar-ebook/theme.user.css",
-          "version": "0.10.1",
+          "version": "0.10.2",
           "catalog": false,
-          "sha256": "3f45a56dc252db15a3f9f189b1ae536c5ab0a19f4ce2c893d1106b5e4411c27f"
+          "sha256": "5d0edbe779480716d057e1885c9c4319fdc07e70d403c602d9fd6526c2a1ff6c"
         }
       ]
     }
