@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.9.1
+// @version      0.9.3
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.9.1 · 2026-12-30
+ * Jaroo Calendar E-Book v0.9.3 · 2026-12-30
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -280,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.9.1';
+  const VERSION = '0.9.3';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -2392,6 +2392,8 @@
     const {buttons,total}=eventButtons();
     const collected=buttons.map(button=>recordFor(button,true)).filter(Boolean);
     const presentations=new Map(collected.map(record=>[record,eventPresentation(record)]));
+    let weekMarks=[];
+    try{weekMarks=inkCalendar.weekPlan(grids,collected)}catch(_){/* A changed week layout keeps native paint. */}
     let morePopupPainted=0;
     markerPlan=new Map();
     try{
@@ -2409,6 +2411,7 @@
         try{paintMonthCorrections(dates);}catch(_){layoutOK=false;}
         layoutSnapshot=layoutOK?rememberLayout(dates):null;layoutDirty=!layoutOK;
       }
+      for(const [el,key,val] of weekMarks)mark(el,key,val);
       for(const record of collected)paintRecord(record,presentations.get(record));
       records=Model.deduplicate(collected);
       try{inkCalendar.decorate(dates)}catch{}
@@ -2930,7 +2933,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.9.1') { notes.push('E-Book v0.9.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.9.3') { notes.push('E-Book v0.9.3 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3782,6 +3785,61 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     }
     // Calendar renders the date background and its accessible event cell in parallel rows.
     // Inspect just the weekend cells, using the native count even for events not in our filters.
+    // Week-only read pass. Never resize a native chip, add a hit target, or run a second clock.
+    function weekPlan(views,items){
+      const plan=[];
+      if(!enabled||isMonthCalendarView()||!(/\/week(?:\/|$)/.test(location.pathname)||document.body?.getAttribute?.('data-viewkey')==='WEEK'))return plan;
+      for(const grid of views){
+        const headers=[...grid.querySelectorAll('[role="columnheader"] h2')].filter(h=>h.querySelector('button'));
+        if(headers.length!==7)continue;
+        plan.push([grid,'data-jw-paper']);
+        for(const h of headers){
+          const short=h.querySelector(':scope > [aria-hidden="true"]'),label=text(short?.textContent);
+          const i='일월화수목금토'.indexOf(label);
+          if(label.length===1&&i>=0)plan.push([short,'data-jd-day',['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i]]);
+          if(/(?:오늘|\btoday\b)/i.test(h.getAttribute('aria-label')||'')||h.querySelector('[aria-current="date"]'))
+            plan.push([h.querySelector('button'),'data-jw-today']);
+        }
+        // Only tag a time ruler with an actual series of hour labels.
+        for(const axis of grid.querySelectorAll('.R6TFwe')){
+          if(axis.children.length>=24&&/(?:오전|오후|\bAM\b|\bPM\b|\d:\d\d)/i.test(axis.textContent))plan.push([axis,'data-jw-hours']);
+        }
+        for(const line of grid.querySelectorAll('[role="gridcell"] > [aria-hidden="true"][style*="top"]')){
+          const dot=line.nextElementSibling;
+          if(!dot||!line.style.top||dot.style.top!==line.style.top||dot.getAttribute('aria-hidden')!=='true'||line.childElementCount||dot.childElementCount)continue;
+          if(line.offsetHeight>0&&line.offsetHeight<=4&&line.offsetWidth>52&&dot.offsetWidth>=6&&dot.offsetWidth<=18)
+            plan.push([line,'data-jw-now'],[dot,'data-jw-pointer']);
+        }
+        if(!active||!semanticEnabled||innerWidth<1050)continue;
+        const days=new Map();
+        for(const r of items){
+          const n=r.node;
+          if(!grid.contains(n)||!n.style.height||!n.style.top)continue;
+          const cell=n.closest('[role="gridcell"]');
+          if(!cell)continue;
+          if(!days.has(cell))days.set(cell,[]);
+          days.get(cell).push({n,r,t:range(r.inkTime)||range(n.firstElementChild?.textContent)});
+        }
+        for(const day of days.values()){
+          if(day.length>=5)continue;
+          for(const entry of day){
+            const {n,r,t}=entry;
+            if(!t?.end||t.end-t.start<60||!r.titleConfidence||r.isRange)continue;
+            if(day.some(b=>b!==entry&&(!b.t?.end||b.t.start<t.end&&t.start<b.t.end)))continue;
+            const id=motif(r);
+            if(!id||n.offsetWidth<115||n.offsetHeight<62||n.offsetWidth<n.parentElement.clientWidth*.94)continue;
+            const box=n.getBoundingClientRect();
+            let bottom=box.top;
+            for(const child of n.children){
+              if(child.offsetWidth<4||child.offsetHeight<2||child.offsetHeight<=8&&!child.textContent.trim())continue;
+              bottom=Math.max(bottom,child.getBoundingClientRect().bottom);
+            }
+            if(bottom>box.top&&box.bottom-bottom>=34)plan.push([n,'data-jdcal-art',String(id)]);
+          }
+        }
+      }
+      return plan;
+    }
     function weekendArt(dates,byDay){
       const rows=new Map();
       for(const d of dates){
@@ -4032,7 +4090,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       const b=e.target.closest?.('button,[role=button]');
       if(playing&&b&&/^(저장|Save)$/i.test((b.getAttribute('aria-label')||b.textContent).trim()))armed=performance.now()+8000;
     },true);
-    return {header,notice,decorate,queue,dispose(){playing=false;finish();railHost?.remove();cancelAnimationFrame(queued);[minuteTimer,hoverTimer,actionTimer,burstTimer].forEach(clearTimeout)}};
+    return {weekPlan,header,notice,decorate,queue,dispose(){playing=false;finish();railHost?.remove();cancelAnimationFrame(queued);[minuteTimer,hoverTimer,actionTimer,burstTimer].forEach(clearTimeout)}};
   })();
 
   window[RUNTIME]=runtime;
