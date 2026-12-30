@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.9.0
+// @version      0.9.1
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.9.0 · 2026-12-30
+ * Jaroo Calendar E-Book v0.9.1 · 2026-12-30
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -280,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.9.0';
+  const VERSION = '0.9.1';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -1949,10 +1949,12 @@
       }
       for(const header of grid.querySelectorAll('[role="columnheader"]')){
         if(header.closest('[role="grid"]')!==grid||header.closest(EVENT)||!textIsRendered(header))continue;
-        const kind=weekdayKind(header.textContent)||weekdayKind(header.getAttribute('aria-label'));
+        // The long accessible weekday and the short visible one are sibling spans.
+        const weekday=[header.getAttribute('aria-label'),header.textContent,...Array.from(header.children,n=>n.textContent)].find(v=>weekdayKind(v));
+        const kind=weekdayKind(weekday);
         if(kind){
           mark(header,'data-jaroo-cal-day-header',kind);
-          const name=text(header.textContent||header.getAttribute('aria-label')).match(/^([일월화수목금토])(?:요일)?$/u);
+          const name=text(weekday).match(/^([일월화수목금토])(?:요일)?$/u);
           if(name)mark(header,'data-jd-day',['Sun','Mon','Tue','Wed','Thu','Fri','Sat']['일월화수목금토'.indexOf(name[1])]);
         }
       }
@@ -2928,7 +2930,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.9.0') { notes.push('E-Book v0.9.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.9.1') { notes.push('E-Book v0.9.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3778,16 +3780,41 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       if(r.semantic.status||/취소|중단|불참|보류/.test(r.title))return 0;
       return hints.find(([re])=>re.test(r.title))?.[1]||({meeting:13,manage:78,plan:2,action:7,personal:91,holiday:136,travel:93})[r.semantic.category]||0;
     }
+    // Calendar renders the date background and its accessible event cell in parallel rows.
+    // Inspect just the weekend cells, using the native count even for events not in our filters.
+    function weekendArt(dates,byDay){
+      const rows=new Map();
+      for(const d of dates){
+        if(byDay.has(d.date)||!d.cell?.closest)continue;
+        const day=new Date(d.date+'T00:00:00Z').getUTCDay();
+        if(day!==0&&day!==6)continue;
+        const row=d.cell.closest('[role="row"]');
+        if(!row?.querySelectorAll)continue;
+        if(!rows.has(row)){
+          const labels=[...row.querySelectorAll('h2[data-datekey]')],cells=[...row.querySelectorAll('[role="gridcell"]')];
+          rows.set(row,labels.length===7&&cells.length===7?{labels,cells}:null);
+        }
+        const pair=rows.get(row);if(!pair)continue;
+        const i=pair.labels.findIndex(h=>Model.decodeDateKey(h.getAttribute('data-datekey'))===d.date);
+        if(i<0)continue;
+        const cell=pair.cells[i],layer=pair.labels[i].parentElement;
+        const description=text(cell.querySelector('h2')?.textContent||cell.getAttribute('aria-label'));
+        if(!/^(?:일정\s*(?:없음|0개)|(?:no|0)\s+events?)\s*[,，]/i.test(description))continue;
+        if(cell.querySelector('[data-eventid],[data-eventchip],button,[role="button"],[data-jaroo-cal-more-label]'))continue;
+        if(layer?.hasAttribute('data-jaroo-cal-month-column-layer'))mark(layer,'data-jd-rest',String(day));
+      }
+    }
     function decorate(dates){
       if(!active||!enabled||!semanticEnabled||innerWidth<920||!isMonthCalendarView())return;
       const byDay=new Map();
       for(const r of records)if(r.date&&!r.isRange)byDay.set(r.date,byDay.has(r.date)?null:r);
+      if(innerWidth>=1050&&innerHeight>=650)weekendArt(dates,byDay);
       for(const d of dates){
         const r=byDay.get(d.date);
         if(!r){
           // An empty detail area must have an explicit zero count. Hidden events and More take precedence.
           if(!byDay.has(d.date)&&d.cell?.matches('[role="gridcell"]')&&d.cell.hasAttribute('data-jaroo-cal-month-weekend')&&
-             /^(?:일정\s*0개|0\s*events?)\s*[,，]/i.test(text(d.cell.getAttribute('aria-label')||d.cell.textContent))&&
+             /^(?:일정\s*(?:없음|0개)|(?:no|0)\s+events?)\s*[,，]/i.test(text(d.cell.getAttribute('aria-label')||d.cell.textContent))&&
              !d.cell.querySelector('[data-eventid],[role="button"],button,[data-jaroo-cal-more-label]')){
             const day=new Date(d.date+'T00:00:00Z').getUTCDay();
             if(day===0||day===6)mark(d.cell,'data-jd-rest',String(day))
