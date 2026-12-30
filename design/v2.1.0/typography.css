@@ -1,0 +1,11 @@
+@font-face{font-family:Paperlogy;src:url(Paperlogy-7Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Paperlogy;src:url(Paperlogy-8ExtraBold.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:Pretendard;src:url(type0.woff2) format("woff2");font-weight:45 930;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(mono-400.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+00C0-00FF}
+@font-face{font-family:"IBM Plex Mono";src:url(mono-500.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0020-007E,U+00C0-00FF}
+@font-face{font-family:"IBM Plex Mono";src:url(mono-600.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0020-007E,U+00C0-00FF}
+@font-face{font-family:"IBM Plex Mono";src:url(mono-700.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00C0-00FF}
+:root{--jd-body:"IBM Plex Mono",Pretendard,sans-serif;--jd-heading:"IBM Plex Mono",Paperlogy,Pretendard,sans-serif}
+.jd,.jd :is(.jd-body,.jd-num,button,select,textarea,input,table,code,pre){font-family:var(--jd-body)}
+.jd :is(h1,h2,h3,h4,h5,h6,.jd-title,.jd-subtitle,[role="heading"]){font-family:var(--jd-heading);font-weight:700;font-synthesis:none}
+.jd :is(h1,.jd-title){font-weight:800}

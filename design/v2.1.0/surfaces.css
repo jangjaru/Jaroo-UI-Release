@@ -1,0 +1,4 @@
+:root{--jd-release:"2.1.0";--jd-ink:#181b20;--jd-sheet:#eff1f3;--jd-field:#f2f4f6;--jd-divider:#303438;--jd-grid:rgba(85,97,105,.018);--jd-hatch:linear-gradient(135deg,transparent 46%,rgba(182,173,163,.14) 48% 52%,transparent 54%);--jd-body:"IBM Plex Mono","Pretendard Variable",Pretendard,sans-serif;--jd-heading:"IBM Plex Mono",Paperlogy,"Pretendard Variable",Pretendard,sans-serif}
+.jd-menu{background:var(--jd-sheet)}
+.jd-paper{background:linear-gradient(90deg,var(--jd-grid) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(var(--jd-grid) 1px,transparent 1px) 0 0/22px 22px,var(--jd-sheet)}
+.jd-focus{background:var(--jd-hatch) 0 0/14px 14px,var(--jd-sheet)}

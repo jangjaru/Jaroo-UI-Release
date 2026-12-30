@@ -1,0 +1,24 @@
+{
+  "version": "2.1.0",
+  "guide": "1.13",
+  "icons": 300,
+  "stroke": 2.5,
+  "duo": 30,
+  "files": {
+    "v2.1.0/IBM-Plex-Mono-OFL.txt": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
+    "v2.1.0/Paperlogy-7Bold.woff2": "ff8e961097d6ca6e88abadc2f7b3389f56100505427d7f130160124c60a7a184",
+    "v2.1.0/Paperlogy-8ExtraBold.woff2": "0f99d356ed6fedb9c18bb323d24cf1e62931992a99eee7421d09118b6b49dbda",
+    "v2.1.0/Paperlogy-OFL.txt": "0877bd4b9eee519f9817b45b3782e31c0168a2e23c36d39b86f561e9323ca90d",
+    "v2.1.0/Pretendard-OFL.txt": "5e676d8201e30eab73f9874c26bb1495cef0f6a44c65bed704386fdc8a755239",
+    "v2.1.0/duo.js": "0b9f95afb22671120480a439af1c46f879eb8fe40dd747c83aa066bf2ae5b1c2",
+    "v2.1.0/ink.js": "ae5277789b469a00b677a2f35426f11a4f5a33d461b56fc4ff0bd77ea8dd4e02",
+    "v2.1.0/mono-400.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
+    "v2.1.0/mono-500.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
+    "v2.1.0/mono-600.woff2": "cecb8f0bc58b996a828bc0a23e2814e4acec33f0f531adf565c0248e242061e1",
+    "v2.1.0/mono-700.woff2": "6409ea2f83985da94a62b576ba4faa8753e3a512e79a6d072acddb8e425e5ba5",
+    "v2.1.0/one-ink.js": "d5eb32fce93262f19cac5ecceecb2c52b5c41b9f5184daefb1437c357cb8fb7b",
+    "v2.1.0/surfaces.css": "784895332f5d395d9438591bf0e9f34a614e3b7b252b66735f08fe03d21bd3b3",
+    "v2.1.0/type0.woff2": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
+    "v2.1.0/typography.css": "1ed14b581637ca9f5223a19b019349a451955776d3f660ae2ed67431caaf8135"
+  }
+}
