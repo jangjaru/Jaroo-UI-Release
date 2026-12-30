@@ -5,13 +5,13 @@
     {
       "service": "ChatGPT",
       "branch": "main",
-      "rollback": "18b3bf6fb51c578c8758410c138e95e288084f76",
+      "rollback": "ed275c0b9da57b60504f8ba290fc452a2906abf2",
       "files": [
         {
           "path": "themes/ebook-ivory-mono/chat-ink.user.js",
-          "version": "1.1.0",
+          "version": "1.1.1",
           "catalog": true,
-          "sha256": "9534a0759ad4237fdd7115646dc82d4c9a17d4827218f8a3f64513b1d50f9ba0"
+          "sha256": "6dbe5ef6a387ab0fa4642366dde0998a5b3c1da0ad0beb722acb23c9126f2e71"
         },
         {
           "path": "themes/ebook-ivory-mono/clock.user.js",

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         JAROO · Chat Ink
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      1.1.0
-// @description  C형 18px · 채팅 제목과 프로젝트별 검은 선화 300종
+// @version      1.1.1
+// @description  C형 26px · 채팅 제목과 프로젝트별 검은 선화 300종
 // @match        https://chatgpt.com/*
 // @grant        none
 // @noframes
@@ -379,15 +379,30 @@ const ended=':is([data-ebook-life-cycle],[data-ebook-chat-lifecycle]):is([data-e
 const style=document.createElement('style');style.id='jaroo-chat-ink';
 const sel='html body '+(':is('+rootSel+')').repeat(3)+' [data-ji-icon]';
 style.textContent=`
+${sel}{
+ position:relative!important;box-sizing:border-box!important;min-width:0!important;max-width:100%!important;
+ white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+ padding-left:33px!important;text-indent:0!important;text-align:left!important}
+${sel}:not(a){
+ display:block!important;min-height:26px!important;line-height:26px!important;
+ flex:1 1 auto!important;align-self:center!important;vertical-align:middle!important}
+${sel}:is(a){padding-left:41px!important;flex-wrap:nowrap!important}
+${sel}:is(a)::before{left:8px!important}
+${sel} :is([data-thread-title],[data-marquee-text],[data-marquee-content],.truncate,[data-ebook-role-copy]),
+${sel}:not(a)>div:only-child{
+ display:block!important;min-width:0!important;max-width:100%!important;white-space:nowrap!important;
+ overflow:hidden!important;text-overflow:ellipsis!important}
 ${sel}::before{
+ position:absolute!important;left:0!important;top:50%!important;translate:none!important;
+ pointer-events:none!important;
  content:""!important;display:inline-block!important;box-sizing:border-box!important;
- width:18px!important;height:18px!important;min-width:18px!important;max-width:18px!important;
- min-height:18px!important;max-height:18px!important;flex:0 0 18px!important;
- margin:0!important;padding:0!important;align-self:center!important;vertical-align:middle!important;
+ width:26px!important;height:26px!important;min-width:26px!important;max-width:26px!important;
+ min-height:26px!important;max-height:26px!important;flex:0 0 26px!important;
+ margin:-13px 0 0!important;padding:0!important;align-self:center!important;vertical-align:middle!important;
  border:0!important;border-radius:0!important;box-shadow:none!important;opacity:1!important;
- background:var(--ji-img) center/18px 18px no-repeat,var(--ji-mark,none) center/100% 100% no-repeat!important;
+ background:var(--ji-img) center/26px 26px no-repeat,var(--ji-mark,none) center/100% 100% no-repeat!important;
  --eb-role-pixel-snap:0!important;transform:none!important;animation:none!important;transition:transform .2s!important}
-${sel}:not([data-ebook-role])::before{margin-inline-end:6px!important}
+
 ${sel}[data-ji-on]::before{--ji-mark:linear-gradient(-4deg,transparent 5%,color-mix(in srgb,var(--eb-role-dot,var(--ji-color,#55cdb2)) 68%,transparent) 7% 38%,transparent 40%)}
 @media(prefers-reduced-motion:no-preference){
 ${sel}:is(:hover,:focus-visible)::before,${sel.replace(' [data-ji-icon]',' a:is(:hover,:focus-visible) [data-ji-icon]')}::before{transform:scale(1.13) rotate(-6deg)!important}}
@@ -416,7 +431,7 @@ function project(a){
 function clear(t){if(t){t.removeAttribute('data-ji-icon');t.removeAttribute('data-ji-on')}}
 function render(a,current){
  const old=cache.get(a);
- const t=a.matches('[data-ebook-role]')?a:a.querySelector('[data-ebook-role]')||a.querySelector('[data-thread-title],[data-marquee-text],span.truncate,div.truncate,span[dir="auto"]')||a;
+ const t=a.matches('[data-ebook-role]')?a:a.querySelector('[data-ebook-role]')||a.querySelector('[data-thread-title]')||a.querySelector('[data-marquee-text]')||a.querySelector('span.truncate,div.truncate,span[dir="auto"]')||a;
  if(old&&old.t!==t)clear(old.t);
  const title=(t.querySelector('[data-ebook-role-copy]')||t).textContent.trim();
  if(!title||a.matches(ended)||a.querySelector(ended)||/^\[(완료|중단)\]/.test(title)){clear(t);cache.delete(a);return}
