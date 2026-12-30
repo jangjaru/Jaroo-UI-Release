@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.7.1
+// @version      0.8.0
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.7.1 · 2026-12-30
+ * Jaroo Calendar E-Book v0.8.0 · 2026-12-30
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -73,8 +73,8 @@
   // MODEL_BEGIN -- date-only values never acquire an invented time/duration.
   const Model = (() => {
     const PALETTE = Object.freeze({
-      meeting: '#D8EA8B', manage: '#8FE3CD', plan: '#CFC1EF', action: '#F3B9CB',
-      travel: '#FFD36A', personal: '#AFCFF7', holiday:'#D4D9DB', other:'#C6CED3', important: '#F2D778', archived: '#A2A8AC', stopped: '#C83B42'
+      meeting: '#D9FF83', manage: '#65F5C4', plan: '#B8A3FF', action: '#FF9FCC',
+      travel: '#FFAA87', personal: '#83CAFF', holiday:'#D4D9DB', other:'#C6CED3', important: '#F2D778', archived: '#A2A8AC', stopped: '#C83B42'
     });
     const CATEGORIES = Object.freeze(Object.fromEntries([
       ['meeting', '회의·협의'], ['manage', '제작·관리'], ['plan', '기획·검토'],
@@ -280,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.7.1';
+  const VERSION = '0.8.0';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -542,7 +542,7 @@
 
   // Paint-only SVG, encoded locally. The shallow uneven path is drawn into a
   // background image, never overlaid on native text/controls. Bounded cache.
-  const BRUSH_PATH="M1 11.4 L12 11.1 24 11.8 37 11.3 52 10.9 65 11.4 78 10.8 91 11.5 106 11.1 120 11.7 136 11.0 149 11.5 164 10.8 179 11.4 193 11.0 208 11.7 222 11.2 239 11.5 L238.5 21.1 225 21.4 210 20.7 196 21.2 181 20.8 167 21.5 151 21.0 137 21.4 123 20.8 108 21.3 93 20.9 78 21.5 63 21.1 48 20.7 34 21.4 20 20.9 7 21.3 1.5 21 Z";
+  const BRUSH_PATH="M1 12.2 Q66 11.7 124 12.1 T239 11.8 L238 21.2 Q182 21.8 105 21.5 T2 21.8 Z";
   const BRUSH_PROPS=['--jaroo-cal-event-color','--jaroo-cal-event-brush','--jaroo-cal-event-brush-hover'];
   const brushCache=new Map();
   function brushImage(color,opacity){
@@ -562,7 +562,7 @@
       eventStyles.set(node,saved);
     }
     const factor=displayPrefs.contrast==='soft'?.72:displayPrefs.contrast==='strong'?1.34:1;
-    const strength=Math.min(.9,(semantic?.48:.20)*factor),hover=Math.min(.95,(semantic?.62:.28)*factor);
+    const strength=Math.min(.9,(semantic?.58:.20)*factor),hover=Math.min(.95,(semantic?.69:.28)*factor);
     const values=[color,status?'none':brushImage(color,strength),status?'none':brushImage(color,hover)];
     for(let i=0;i<BRUSH_PROPS.length;i++){
       if(node.style.getPropertyValue(BRUSH_PROPS[i])!==values[i])node.style.setProperty(BRUSH_PROPS[i],values[i]);
@@ -1919,6 +1919,7 @@
       if(distinct.size<28||[...distinct].filter(d=>d.slice(0,7)===month).length<20)continue;
       for(const info of items){
         const kind=monthDateKind(info.date,month);if(!kind)continue;
+        if(kind.weekend&&info.cell.hasAttribute('data-datekey'))mark(info.cell,'data-jd-weekend',new Date(info.date+'T00:00:00Z').getUTCDay()===6?'sat':'sun');
         if(kind.weekend&&info.cell.matches('[role="gridcell"]'))mark(info.cell,'data-jaroo-cal-month-weekend');
         if(kind.outside&&info.date!==currentDay&&!info.selected)for(const label of info.labels)
           if(textIsRendered(label))mark(label,'data-jaroo-cal-date-tone','outside');
@@ -2442,13 +2443,13 @@
       padding:8px 14px;background:#EFF1F2;border:1px solid transparent;border-radius:999px;
       box-shadow:0 4px 12px #27303826,0 1px 3px #27303812;color:#303438;font-weight:600}
     .launch:hover{background:#E4E8EA}
-    .launch-dot{width:6px;height:6px;background:#F3B9CB;border-radius:50%;flex:none}
+    .launch-dot{width:6px;height:6px;background:#FF9FCC;border-radius:50%;flex:none}
     .panel{pointer-events:auto;width:390px;max-width:calc(100vw - 24px);
       max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px);overflow:auto;
-      background:#F5F6F6;border:1px solid #B9C1C5;border-radius:6px;
+      background:#eff1f3;border:1px solid #303438;border-radius:12px;
       box-shadow:0 5px 16px #27303822;overscroll-behavior:contain;scrollbar-width:thin}
     .head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 16px 12px;border-bottom:1px solid #C5CDD0;margin-bottom:10px}
-    .brand{font-size:17px;font-weight:650;letter-spacing:-.3px;background:linear-gradient(transparent 54%,#F3B9CB 54% 93%,transparent 93%);width:max-content;max-width:100%}
+    .brand{font-size:17px;font-weight:650;letter-spacing:-.3px;background:linear-gradient(transparent 54%,#FF9FCC 54% 93%,transparent 93%);width:max-content;max-width:100%}
     .date{font-size:13px;color:#535B60;margin-top:4px;font-variant-numeric:tabular-nums}
     .close{min-width:32px;min-height:32px;padding:0;border:1px solid #C5CDD0;
       border-radius:8px;background:transparent;font-size:21px;line-height:1}
@@ -2456,7 +2457,7 @@
     .filters{display:flex;gap:4px;background:#E7EAEB;border:1px solid #C5CDD0;border-radius:5px;padding:4px;margin:0 16px 12px}
     .filters button{flex:1;min-width:0;padding:7px 4px;border:0;border-radius:6px;
       background:transparent;color:#535B60;white-space:nowrap}
-    .filters button[aria-pressed=true]{background:#D4DADC;color:#292D30;box-shadow:inset 0 0 0 1px #89979E;font-weight:600}
+    .filters button[aria-pressed=true]{background:#65F5C480;color:#141e36;box-shadow:none;font-weight:600}
     .control-stack{display:grid;gap:7px;padding:0 16px 10px}
     .control-stack label,.pref-field{display:grid;gap:4px;font-size:12px;font-weight:600;color:#41494D}
     .control-stack input,.control-stack select,.pref-field select{width:100%;min-height:32px;padding:5px 8px;border:1px solid #B9C1C5;border-radius:4px;background:#EFF1F2;color:#292D30;font:inherit}
@@ -2811,7 +2812,7 @@
     const item = uiElement('div','event'), presentation = eventPresentation(record);
     if (presentation.color) item.style.setProperty('--accent', presentation.color);
     if (presentation.semantic) { item.dataset.semantic = 'true'; item.style.setProperty('--ink', presentation.ink);
-      if(presentation.color&&!presentation.status&&!(presentation.category&&displayPrefs.kind==='label-only'))item.style.setProperty('--event-title-brush',brushImage(presentation.color,displayPrefs.contrast==='soft'?.35:displayPrefs.contrast==='strong'?.64:.48)); }
+      if(presentation.color&&!presentation.status&&!(presentation.category&&displayPrefs.kind==='label-only'))item.style.setProperty('--event-title-brush',brushImage(presentation.color,displayPrefs.contrast==='soft'?.42:displayPrefs.contrast==='strong'?.78:.58)); }
     if (presentation.status) item.dataset.status = presentation.status;
     const content = uiElement('div');
     const due=panelFilter==='due'&&isOpenDeadline(record,currentDay);
@@ -2900,7 +2901,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.7.1') { notes.push('E-Book v0.7.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.8.0') { notes.push('E-Book v0.8.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3091,12 +3092,12 @@
           height:32px;white-space:nowrap;width:max-content}.row.short{gap:10px}
         .item{display:inline-flex;align-items:center;gap:6px;color:#292D30;border:0;background:transparent;padding:4px 0;border-radius:3px;white-space:nowrap}
         .item:hover{box-shadow:inset 0 -1px #737D83}
-        .item[aria-pressed=true]{box-shadow:inset 0 -2px #303438;font-weight:650}
+        .item[aria-pressed=true]{background:#1925460d;border-radius:4px;font-weight:700}
         .item[aria-pressed=true] .swatch{outline:1px solid #303438;outline-offset:2px}
         .category-icon{display:none;width:12px;height:12px;background:currentColor;mask:var(--category-icon) center / contain no-repeat;flex:none}
         :host([data-kind=icon]) .category-icon{display:inline-block}
         :host([data-kind=icon]) .swatch{display:none}
-        .swatch{width:8px;height:8px;border-radius:50%;background:var(--tone);border:0;box-shadow:none;flex:none}
+        .swatch{width:11px;height:8px;border-radius:2px;transform:rotate(-6deg);background:var(--tone);border:0;box-shadow:none;flex:none}
         button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
         .trigger[aria-pressed=true]{box-shadow:inset 0 -2px #303438;font-weight:650}
         .trigger{height:32px;white-space:nowrap;padding:4px 10px;background:transparent;
