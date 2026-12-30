@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.8.0
+// @version      0.9.0
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /*
- * Jaroo Calendar E-Book v0.8.0 · 2026-12-30
+ * Jaroo Calendar E-Book v0.9.0 · 2026-12-30
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -280,7 +280,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.8.0';
+  const VERSION = '0.9.0';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -562,7 +562,7 @@
       eventStyles.set(node,saved);
     }
     const factor=displayPrefs.contrast==='soft'?.72:displayPrefs.contrast==='strong'?1.34:1;
-    const strength=Math.min(.9,(semantic?.58:.20)*factor),hover=Math.min(.95,(semantic?.69:.28)*factor);
+    const strength=Math.min(.9,(semantic?.59:.20)*factor),hover=Math.min(.95,(semantic?.69:.28)*factor);
     const values=[color,status?'none':brushImage(color,strength),status?'none':brushImage(color,hover)];
     for(let i=0;i<BRUSH_PROPS.length;i++){
       if(node.style.getPropertyValue(BRUSH_PROPS[i])!==values[i])node.style.setProperty(BRUSH_PROPS[i],values[i]);
@@ -964,6 +964,17 @@
           if(compact!==null)mark(leaf,'data-jaroo-cal-compact-title',compact);
         }else fallbackKindBadge(record,presentation.category);
       }catch(_){/* Never block native Calendar rendering. */}
+    }
+    // Never shrink Google's draggable surface. Fit the marker to an existing title leaf.
+    if(paint&&!done&&!presentation.status&&displayPrefs.kind!=='label-only'){
+      const week=/\/week(?:\/|$)/.test(location.pathname)||document.body?.getAttribute?.('data-viewkey')==='WEEK';
+      if(week)mark(node,'data-jd-week');
+      if(week||isMonthCalendarView()){
+        const t=firstKindText(record);
+        if(t&&t!==node&&!t.childElementCount&&t.matches('span,div')&&!t.hasAttribute('data-jaroo-cal-event-time')&&!t.closest('button[aria-haspopup],[role=checkbox],[contenteditable=true]')){
+          mark(t,'data-jd-text');mark(node,'data-jd-subject');
+        }
+      }
     }
     if (paint) { rememberStyle(node,presentation.color,presentation.semantic,done?'completed':presentation.status); mark(node, 'data-jaroo-cal-color'); }
     else { removeMarker(node, 'data-jaroo-cal-color'); restoreStyle(node); }
@@ -1731,7 +1742,19 @@
       add(header,'data-jaroo-cal-surface','header');add(month,'data-jaroo-cal-month-title');
       const brands=exactChromeLabels(header,v=>/^(?:Calendar|Google Calendar|캘린더)$/iu.test(v),cache,500)
         .filter(node=>!node.closest('[aria-pressed],[aria-selected],[role="tab"]'));
-      if(brands.length===1)add(brands[0],'data-jaroo-cal-brand');
+      if(brands.length===1){
+        const brand=brands[0];add(brand,'data-jaroo-cal-brand');
+        const b=box(brand);
+        if(b&&innerWidth>=980){
+          const candidates=[...header.querySelectorAll('img,[role=img],div[aria-hidden=true]')].slice(0,48).filter(el=>{
+            if(el.closest('button,a,[role=button]')||el.contains(brand)||el.childElementCount>2)return false;
+            const r=box(el);
+            return r&&r.width>=27&&r.width<=56&&r.height>=25&&r.height<=54&&r.right<=b.left+1&&b.left-r.right<18&&Math.abs(r.top+r.height/2-b.top-b.height/2)<10
+          });
+          const logo=candidates.find(el=>el.tagName==='IMG')||candidates[0];
+          if(logo)add(logo,'data-jd-logo');
+        }
+      }
       const segments=[];
       for(const control of header.querySelectorAll(CHROME_CONTROL)){
         const kind=roleControl(control,'header');
@@ -1927,7 +1950,11 @@
       for(const header of grid.querySelectorAll('[role="columnheader"]')){
         if(header.closest('[role="grid"]')!==grid||header.closest(EVENT)||!textIsRendered(header))continue;
         const kind=weekdayKind(header.textContent)||weekdayKind(header.getAttribute('aria-label'));
-        if(kind)mark(header,'data-jaroo-cal-day-header',kind);
+        if(kind){
+          mark(header,'data-jaroo-cal-day-header',kind);
+          const name=text(header.textContent||header.getAttribute('aria-label')).match(/^([일월화수목금토])(?:요일)?$/u);
+          if(name)mark(header,'data-jd-day',['Sun','Mon','Tue','Wed','Thu','Fri','Sat']['일월화수목금토'.indexOf(name[1])]);
+        }
       }
       for(const control of grid.querySelectorAll('button,[role="button"]')){
         if(control.closest('[role="grid"]')!==grid||control.closest(EVENT)||!textIsRendered(control)||!isMoreLabel(control.textContent))continue;
@@ -2901,7 +2928,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.8.0') { notes.push('E-Book v0.8.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.9.0') { notes.push('E-Book v0.9.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3755,15 +3782,23 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       if(!active||!enabled||!semanticEnabled||innerWidth<920||!isMonthCalendarView())return;
       const byDay=new Map();
       for(const r of records)if(r.date&&!r.isRange)byDay.set(r.date,byDay.has(r.date)?null:r);
-      let count=0;
       for(const d of dates){
         const r=byDay.get(d.date);
-        if(!r)continue;
+        if(!r){
+          // An empty detail area must have an explicit zero count. Hidden events and More take precedence.
+          if(!byDay.has(d.date)&&d.cell?.matches('[role="gridcell"]')&&d.cell.hasAttribute('data-jaroo-cal-month-weekend')&&
+             /^(?:일정\s*0개|0\s*events?)\s*[,，]/i.test(text(d.cell.getAttribute('aria-label')||d.cell.textContent))&&
+             !d.cell.querySelector('[data-eventid],[role="button"],button,[data-jaroo-cal-more-label]')){
+            const day=new Date(d.date+'T00:00:00Z').getUTCDay();
+            if(day===0||day===6)mark(d.cell,'data-jd-rest',String(day))
+          }
+          continue;
+        }
         const direct=d.cell?.matches('[data-datekey][data-jaroo-cal-date-label]')&&Model.decodeDateKey(d.cell.getAttribute('data-datekey'))===d.date;
         const leaf=direct?d.cell:d.labels[0];
         if(!r||!leaf||leaf.childElementCount||!leaf.isConnected||leaf.closest(EVENT)||!leaf.closest('[data-jaroo-cal-month-grid]'))continue;
         const id=motif(r);
-        if(id){mark(leaf,'data-jdcal-art',String(id));byDay.delete(d.date);if(++count>=12)break}
+        if(id){mark(leaf,'data-jdcal-art',String(id));byDay.delete(d.date);}
       }
     }
     // Parse only a leading native description, never a number inside an authored title.
@@ -3824,9 +3859,9 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     const styleText=`
       .jdcard{display:block;font:12px/1.4 "Jaroo Cal Plex Latin",Pretendard,sans-serif;color:#192546;background:linear-gradient(135deg,transparent 46%,#b6ada324 48% 52%,transparent 54%) 0 0/14px 14px,#eff1f3;border-block:1px solid #596371;padding:9px 12px;box-sizing:border-box;pointer-events:auto;max-width:100%;text-align:left}
       .jdcard[hidden]{display:none!important}.jdtop{display:flex;justify-content:space-between;align-items:center;gap:4px}.jdlabel{background:#30383f;color:white;font-size:11px;font-weight:700;padding:1px 5px;transform:rotate(-1deg)}
-      .jdscene{display:flex;position:relative;justify-content:center;align-items:center;height:94px}.jdpose{height:93px;max-width:85%;object-fit:contain}.jdprop{position:absolute;width:18%;right:0;top:9px;animation:jdFloat 3s ease-in-out infinite alternate}
+      .jdscene{display:flex;position:relative;justify-content:center;align-items:center;height:clamp(94px,13vh,158px)}.jdpose{height:100%;max-width:85%;object-fit:contain}.jdprop{position:absolute;width:18%;right:0;top:9px;animation:jdFloat 3s ease-in-out infinite alternate}
       .jdbar{height:8px;background:#d5dde0;box-shadow:inset 0 2px 3px #16253330;border-radius:3px;position:relative;margin:25px 0 7px}.jdbar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#36456638 calc(10% - 1px) 10%)}.jdfill{height:100%;background:linear-gradient(#caffee,#67efd1 44%,#37c5af 82%,#1f897a);border-radius:3px}.jdwalk{position:absolute;bottom:6px;width:22px;transform:translateX(-50%);animation:jdStep .5s infinite alternate}
-      .jdnote,.jdline{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.jdnote{text-align:center;font-weight:bold}.jdline{font-size:11px}.jdcheck{display:flex;align-items:center;gap:5px;cursor:pointer;margin:6px 0}.jdmini{width:51px;height:32px;object-fit:contain}.launch:has(.jdmini:not([hidden])){padding-block:2px;gap:5px;border:1px solid #303438}.jdghost{position:fixed;left:0;top:0;width:46px;pointer-events:none}
+      .jdnote,.jdline{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.jdnote{text-align:center;font-weight:650;font-size:14px;line-height:24px;color:#505357}.jdline{font-size:11px}.jdcheck{display:flex;align-items:center;gap:5px;cursor:pointer;margin:6px 0}.jdmini{width:51px;height:32px;object-fit:contain}.launch:has(.jdmini:not([hidden])){padding-block:2px;gap:5px;border:1px solid #303438}.jdghost{position:fixed;left:0;top:0;width:46px;pointer-events:none}
       @keyframes jdFloat{to{transform:translateY(-3px) rotate(5deg)}}@keyframes jdStep{to{translate:0 -2px}}
       @media(prefers-reduced-motion:reduce){.jdwalk,.jdprop{animation:none}}
       @media(max-width:560px){.jdmini{display:none}}
@@ -3857,8 +3892,13 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     }
     // Only add a normal-flow sibling inside a verified scrollable side rail.
     // On unknown layouts the full card lives in the existing agenda panel.
+    let lastPlacement=null;
     function place(){
       const grid=innerWidth>=980&&innerHeight>=690&&active&&enabled&&document.querySelector('[data-jaroo-cal-surface="sidebar"] [data-jaroo-cal-mini="true"]');
+      const prior=lastPlacement;
+      if(prior&&prior.grid===grid&&prior.card===card&&prior.w===innerWidth&&prior.h===innerHeight&&
+         prior.anchor&&prior.revision===layoutSnapshot&&prior.active===active&&prior.enabled===enabled&&
+         (prior.anchor?railHost.isConnected&&railHost.previousElementSibling===prior.anchor:!railHost.isConnected))return;
       let parent=null,anchor=null;
       if(grid&&grid.isConnected&&grid.getClientRects().length){
         const rail=grid.closest('[data-jaroo-cal-surface="sidebar"]');
@@ -3875,6 +3915,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
         if(railHost.previousElementSibling!==anchor)anchor.after(railHost);
         if(card.parentNode!==railHost.shadowRoot)railHost.shadowRoot.append(card);
       }else{if(card.parentNode!==shadow.getElementById('jaroo-cal-panel'))legend.after(card);railHost.remove()}
+      lastPlacement={grid,card,w:innerWidth,h:innerHeight,revision:layoutSnapshot,active,enabled,anchor};
       mini.hidden=!active||!enabled||!!parent;
       if(!mini.hidden&&pose.src&&mini.src!==pose.src)mini.src=pose.src;
     }
@@ -3916,7 +3957,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       if(disposed||!shadow||!document.body)return;
       init();playing=enabled&&active&&!document.hidden;
       card.hidden=!playing;
-      if(!playing){refreshStrip();mini.hidden=true;railHost.remove();clearTimeout(minuteTimer);clearTimeout(burstTimer);shown=-1;return}
+      if(!playing){lastPlacement=null;refreshStrip();mini.hidden=true;railHost.remove();clearTimeout(minuteTimer);clearTimeout(burstTimer);shown=-1;return}
       place();tick();
     }
     function queue(){if(!queued&&!disposed&&!document.hidden)queued=requestAnimationFrame(()=>{queued=0;try{sync()}catch{railHost?.remove()}})}
