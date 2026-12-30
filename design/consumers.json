@@ -1,0 +1,68 @@
+{
+  "version": "2.1.0",
+  "assetsCommit": "08178129cf928e10e78097a8d609e0e9a0ae4e0b",
+  "apps": [
+    {
+      "service": "ChatGPT",
+      "branch": "main",
+      "rollback": "18b3bf6fb51c578c8758410c138e95e288084f76",
+      "files": [
+        {
+          "path": "themes/ebook-ivory-mono/chat-ink.user.js",
+          "version": "1.1.0",
+          "catalog": true,
+          "sha256": "9534a0759ad4237fdd7115646dc82d4c9a17d4827218f8a3f64513b1d50f9ba0"
+        },
+        {
+          "path": "themes/ebook-ivory-mono/clock.user.js",
+          "version": "3.12.0",
+          "catalog": false,
+          "sha256": "c346534d4a4a3b8365174a98bbc728a7fed2bf40d33e6a7330e2095361c1c465"
+        },
+        {
+          "path": "themes/ebook-ivory-mono/doodle.user.js",
+          "version": "2.5.0",
+          "catalog": true,
+          "sha256": "8cea76e5a3fa48822ccbfcc0a14beb8a360c145ac69ae524fc6288343f1acab2"
+        },
+        {
+          "path": "themes/ebook-ivory-mono/indicators.user.js",
+          "version": "0.4.0",
+          "catalog": false,
+          "sha256": "fa3e45a6910b026e8a21db9ad6f0383f44b24ef0b483b166d752053b47735136"
+        },
+        {
+          "path": "themes/ebook-ivory-mono/status.user.js",
+          "version": "6.10.0",
+          "catalog": false,
+          "sha256": "1d2202f45d3b67fd059d5ed8ac0760c3007e3e7f4c6924170ce88f788b82fb4b"
+        },
+        {
+          "path": "themes/ebook-ivory-mono/theme.user.css",
+          "version": "0.4.0",
+          "catalog": false,
+          "sha256": "4c3bb3d48ed974006c8d0ce8186689a9d538d17be0569adae73556350d4eb048"
+        }
+      ]
+    },
+    {
+      "service": "Google Calendar",
+      "branch": "calendar-ebook-v0.1",
+      "rollback": "090cb7e011d9b9efbb78ae1690fe6d53973b28f3",
+      "files": [
+        {
+          "path": "calendar-ebook/companion.user.js",
+          "version": "0.10.0",
+          "catalog": true,
+          "sha256": "c5346214aeb83f68e41385490f24070991bbf7846f79a5f80f89d59dcb04257a"
+        },
+        {
+          "path": "calendar-ebook/theme.user.css",
+          "version": "0.10.0",
+          "catalog": false,
+          "sha256": "c45500eecd3cef7ba4eddff2da08afb2840dd569a8510ec81788a900db465ac8"
+        }
+      ]
+    }
+  ]
+}
