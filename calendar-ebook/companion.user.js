@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.10.1
+// @version      0.11.0
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -13,7 +13,7 @@
 /* JAROO DOODLE 2.1.0 | design/v2.1.0 @ 08178129cf928e10e78097a8d609e0e9a0ae4e0b */
 
 /*
- * Jaroo Calendar E-Book v0.10.1 · 2026-12-30
+ * Jaroo Calendar E-Book v0.11.0 · 2026-12-31
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -281,7 +281,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.10.1';
+  const VERSION = '0.11.0';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -543,14 +543,14 @@
 
   // Paint-only SVG, encoded locally. The shallow uneven path is drawn into a
   // background image, never overlaid on native text/controls. Bounded cache.
-  const BRUSH_PATH="M1 12.2 Q66 11.7 124 12.1 T239 11.8 L238 21.2 Q182 21.8 105 21.5 T2 21.8 Z";
+  const BRUSH_PATH="M1 3Q16 0 36 2T76 2Q93 0 114 2T153 2Q171 1 180 2L178 14Q160 13 142 15T101 15Q82 13 65 15T27 14L0 16Z";
   const BRUSH_PROPS=['--jaroo-cal-event-color','--jaroo-cal-event-brush','--jaroo-cal-event-brush-hover'];
   const brushCache=new Map();
   function brushImage(color,opacity){
-    const key=JSON.stringify([color,opacity]);
+    const key=opacity+"|"+color;
     if(brushCache.has(key))return brushCache.get(key);
     const escaped=String(color).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="'+BRUSH_PATH+'" fill="'+escaped+'" fill-opacity="'+opacity+'"/></svg>';
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 18" preserveAspectRatio="none"><path d="'+BRUSH_PATH+'" fill="'+escaped+'" fill-opacity="'+opacity+'"/></svg>';
     const result='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
     if(brushCache.size>=96)brushCache.clear();
     brushCache.set(key,result);return result;
@@ -2519,12 +2519,12 @@
       box-shadow:0 4px 12px #27303826,0 1px 3px #27303812;color:#303438;font-weight:600}
     .launch:hover{background:#E4E8EA}
     .launch-dot{width:6px;height:6px;background:#FF9FCC;border-radius:50%;flex:none}
-    .panel{background:linear-gradient(90deg,var(--jd-grid) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(var(--jd-grid) 1px,transparent 1px) 0 0/22px 22px,var(--jd-sheet,#eff1f3);pointer-events:auto;width:390px;max-width:calc(100vw - 24px);
+    .panel{background:linear-gradient(90deg,var(--jd-grid) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(var(--jd-grid) 1px,transparent 1px) 0 0/22px 22px,var(--jd-sheet,#eff1f3);pointer-events:auto;width:390px;max-width:calc(100vw - 32px);
       max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px);overflow:auto;
       background-color:#eff1f3;border:1px solid #303438;border-radius:12px;
       box-shadow:0 5px 16px #27303822;overscroll-behavior:contain;scrollbar-width:thin}
     .head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 16px 12px;border-bottom:1px solid #C5CDD0;margin-bottom:10px}
-    .brand{font-family:var(--jd-heading,"IBM Plex Mono",Paperlogy,"Pretendard Variable",Pretendard,sans-serif);font-size:17px;font-weight:700;letter-spacing:-.3px;background:linear-gradient(transparent 54%,#FF9FCC 54% 93%,transparent 93%);width:max-content;max-width:100%}
+    .brand{font-family:var(--jd-heading,"IBM Plex Mono","Pretendard Variable",Pretendard,sans-serif);font-size:17px;font-weight:700;letter-spacing:-.3px;background:linear-gradient(transparent 54%,#FF9FCC 54% 93%,transparent 93%);width:max-content;max-width:100%}
     .date{font-size:13px;color:#535B60;margin-top:4px;font-variant-numeric:tabular-nums}
     .close{min-width:32px;min-height:32px;padding:0;border:1px solid #C5CDD0;
       border-radius:8px;background:transparent;font-size:21px;line-height:1}
@@ -2607,14 +2607,14 @@
     .diagnostics{display:grid;gap:8px}
     .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
       clip:rect(0,0,0,0);white-space:nowrap;border:0}
-    @media(max-width:600px){:host{right:12px;bottom:14px}.panel{max-height:calc(100dvh - 86px)}}
+    @media(max-width:600px){:host{right:16px;bottom:16px}.panel{max-height:calc(100dvh - 86px)}}
     @media(pointer:coarse){button.close,button.pin,.action,.filters button{min-height:44px}.pin{width:36px}}
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
     @media(forced-colors:active){.panel,.launch{border-color:ButtonText}.event{border-color:CanvasText}
       .event[data-semantic=true]{background:Canvas}.event[data-semantic=true] .event-open,.tag.category,.tag.state{color:CanvasText}
       .event[data-semantic=true]:not([data-status]) .event-title-ink{background-image:none}
       .swatch{border:1px solid CanvasText}}
-  `;
+  @media screen and (forced-colors:none){:is(.actions .action,.find-line button,button.close){box-sizing:border-box;min-height:44px;padding:9px 14px;border:1px solid #b9c0c5;border-radius:7px;background:#eceff1;color:#252b30;box-shadow:2px 3px 0 #51606e33;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}:is(.actions .action,.find-line button,button.close):is(.active,[aria-pressed=true],:active){background:#dce3e6;box-shadow:none;transform:none}:is(.actions .action,.find-line button,button.close):focus-visible{outline:2px solid #283846;outline-offset:2px}@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(.actions .action,.find-line button,button.close):hover:not(:active,.active,[aria-pressed=true],:disabled){transform:translateY(-1px);box-shadow:3px 4px 0 #51606e42}}@media(max-width:1100px){:is(.actions .action,.find-line button,button.close){padding-inline:11px}}@media(max-width:520px){:is(.actions .action,.find-line button,button.close){padding-inline:9px}}.panel,.popup{border:2px solid #181b20;border-radius:12px;box-shadow:none;}.head,.popup-head{align-items:flex-start;gap:12px}.brand{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20180%2018%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22%23F6B5CA%22%20d%3D%22M1%203Q16%200%2036%202T76%202Q93%200%20114%202T153%202Q171%201%20180%202L178%2014Q160%2013%20142%2015T101%2015Q82%2013%2065%2015T27%2014L0%2016Z%22/%3E%3C/svg%3E") left 95%/100% 43% no-repeat}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;padding:0;background:none;border:none}.filters button{border:1px solid #b9c0c5;padding:9px;min-height:44px;background:#eceff1;border-radius:7px;box-shadow:2px 3px 0 #51606e33}.filters button[aria-pressed=true]{background:#dce3e6;box-shadow:none}.actions{gap:12px}.event{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid #c8cfd4;padding:12px 14px 15px;min-width:0;align-items:start}.event[data-semantic=true]:not([data-status]) .event-title-ink{background-size:100% .67em;background-position:left 94%;box-decoration-break:clone;-webkit-box-decoration-break:clone}.find-line input{min-width:0;flex:1}.find-line{gap:9px}.control-stack{min-width:0}.pref-grid{align-items:start}}`;
   function uiElement(tag, className, value) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -2976,7 +2976,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.10.1') { notes.push('E-Book v0.10.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.11.0') { notes.push('E-Book v0.11.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -4459,7 +4459,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       }
       frame();
     }
-    function tick(){
+    let minutePaint="";function tick(){
       clearTimeout(minuteTimer);if(!playing)return;
       const now=new Date(),kst=new Date(now.getTime()+32400000),minute=kst.getUTCHours()*60+kst.getUTCMinutes();
       const day=kst.toISOString().slice(0,10),today=records.filter(r=>r.date===day&&!r.semantic.status);
@@ -4469,17 +4469,17 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       const result=choose(rows,minute,[0,6].includes(kst.getUTCDay())),next=result.next,known=coverage.has(day)||today.length>0;
       mode=!known?10:result.mode===8&&today.length>=5?4:result.mode;nextIcon=next?.art||0;
       set(clock,kst.toISOString().slice(11,16));
-      const pct=minute/14.4+'%';if(bar.style.width!==pct)bar.style.width=pct;
-      bar.firstChild.style.left='clamp(10px,'+pct+',calc(100% - 10px))';
+      const pct=minute/14.4+'%';if(minutePaint!==pct){bar.style.width=pct;
+      bar.firstChild.style.left='clamp(10px,'+pct+',calc(100% - 10px))';minutePaint=pct;}
       set(line,known?'화면 기준 · 오늘 '+today.length+'건 · 시작 전 '+result.remaining+'건':'오늘 일정이 화면에 없어');
       set(summary,next?'다음 일정까지 '+(next.start-minute)+'분':'서울 시간 · 확인된 시작 시각 기준');
-      mini.title=[line.textContent,summary.textContent,'클릭해서 오늘·다음 열기'].join(' / ');
+      const miniTitle=[line.textContent,summary.textContent,'클릭해서 오늘·다음 열기'].join(' / ');if(mini.title!==miniTitle)mini.title=miniTitle;
       paint();refreshStrip();minuteTimer=setTimeout(tick,60100-now.getTime()%60000);
     }
     function sync(){
       if(disposed||!shadow||!document.body)return;
       init();playing=enabled&&active&&!document.hidden;
-      card.hidden=!playing;
+      if(card.hidden!==!playing)card.hidden=!playing;
       if(!playing){lastPlacement=null;refreshStrip();mini.hidden=true;railHost.remove();clearTimeout(minuteTimer);clearTimeout(burstTimer);shown=-1;return}
       place();tick();
     }
