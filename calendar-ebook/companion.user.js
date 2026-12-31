@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.11.0
+// @version      0.11.1
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -13,7 +13,7 @@
 /* JAROO DOODLE 2.1.0 | design/v2.1.0 @ 08178129cf928e10e78097a8d609e0e9a0ae4e0b */
 
 /*
- * Jaroo Calendar E-Book v0.11.0 · 2026-12-31
+ * Jaroo Calendar E-Book v0.11.1 · 2026-12-31
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -281,7 +281,7 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.11.0';
+  const VERSION = '0.11.1';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -1756,14 +1756,28 @@
       if(brands.length===1){
         const brand=brands[0];add(brand,'data-jaroo-cal-brand');
         const b=box(brand);
-        if(b&&innerWidth>=980){
+        if(b&&innerWidth>=760){
           const candidates=[...header.querySelectorAll('img,[role=img],div[aria-hidden=true]')].slice(0,48).filter(el=>{
             if(el.closest('button,a,[role=button]')||el.contains(brand)||el.childElementCount>2)return false;
             const r=box(el);
             return r&&r.width>=27&&r.width<=56&&r.height>=25&&r.height<=54&&r.right<=b.left+1&&b.left-r.right<18&&Math.abs(r.top+r.height/2-b.top-b.height/2)<10
           });
-          const logo=candidates.find(el=>el.tagName==='IMG')||candidates[0];
-          if(logo)add(logo,'data-jd-logo');
+          // A painted logo no longer has Google's original dimensions.
+          const previous=header.querySelector('[data-jd-logo]');
+          const p=previous&&box(previous);
+          const stable=p&&p.right<=b.left+2&&b.left-p.right<36&&Math.abs(p.top+p.height/2-b.top-b.height/2)<16;
+          const logo=stable?previous:candidates.find(el=>el.tagName==='IMG')||candidates[0];
+          if(logo){
+            add(logo,'data-jd-logo');
+            let group=logo.parentElement;
+            while(group&&group!==header&&!group.contains(brand))group=group.parentElement;
+            if(group&&group!==header&&!group.querySelector('button,[role=button],input')&&text(group.textContent)===text(brand.textContent)){
+              add(group,'data-jd-mast');
+              for(const leaf of [logo,brand]){
+                for(let n=leaf.parentElement;n&&n!==group;n=n.parentElement)add(n,'data-jd-mast-part');
+              }
+            }
+          }
         }
       }
       const segments=[];
@@ -2645,7 +2659,7 @@
     const panel = uiElement('section', 'panel'); panel.id = 'jaroo-cal-panel'; panel.hidden = !panelOpen;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', 'jaroo-cal-panel-title');
     const head = uiElement('div', 'head'), title = uiElement('div');
-    const brand = uiElement('div', 'brand', 'Jaroo’s Calendar'); brand.id = 'jaroo-cal-panel-title';
+    const brand = uiElement('div', 'brand', "Jaroo's Calendar"); brand.id = 'jaroo-cal-panel-title';
     const date = uiElement('div', 'date'); date.id = 'jaroo-cal-ui-date'; title.append(brand, date);
     const close = uiButton('close', '×', 'close'); close.setAttribute('aria-label', '일정 요약 닫기'); head.append(title, close);
     const filters = uiElement('div', 'filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', '일정 표시 범위');
@@ -2976,7 +2990,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== '0.11.0') { notes.push('E-Book v0.11.0 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== '0.11.1') { notes.push('E-Book v0.11.1 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
