@@ -48,19 +48,19 @@
     {
       "service": "Google Calendar",
       "branch": "calendar-ebook-v0.1",
-      "rollback": "9651f0898c508fe7ddff9037e6046810542e1193",
+      "rollback": "9fd06ec6887936ced682b29e8be5a3140f37667c",
       "files": [
         {
           "path": "calendar-ebook/companion.user.js",
-          "version": "0.11.1",
+          "version": "0.11.2",
           "catalog": true,
-          "sha256": "458e06f6e74dbd4aa189215cda613fbc865a615a127db25a9e7af0d9828b4405"
+          "sha256": "b857640634735224be37ba4a2993c9abac5e837d420b5433cb9ebad30e14ae7e"
         },
         {
           "path": "calendar-ebook/theme.user.css",
-          "version": "0.11.1",
+          "version": "0.11.2",
           "catalog": false,
-          "sha256": "9937cd2432ebbfb5a7bf9d25613e7e4ba96b47274c000b6cbb48b012f902c5c8"
+          "sha256": "9f3e4d480c8cecb62eccf82633b843abadc86feedae461aab3e53636dd9275b7"
         }
       ]
     }
