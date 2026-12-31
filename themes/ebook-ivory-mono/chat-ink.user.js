@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO · Chat Ink
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      1.1.1
+// @version      1.2.0
 // @description  C형 26px · 채팅 제목과 프로젝트별 검은 선화 300종
 // @match        https://chatgpt.com/*
 // @grant        none
@@ -401,11 +401,12 @@ ${sel}::before{
  margin:-13px 0 0!important;padding:0!important;align-self:center!important;vertical-align:middle!important;
  border:0!important;border-radius:0!important;box-shadow:none!important;opacity:1!important;
  background:var(--ji-img) center/26px 26px no-repeat,var(--ji-mark,none) center/100% 100% no-repeat!important;
- --eb-role-pixel-snap:0!important;transform:none!important;animation:none!important;transition:transform .2s!important}
+ --eb-role-pixel-snap:0!important;transform:none!important;animation:none!important;transition:transform .14s!important}
 
 ${sel}[data-ji-on]::before{--ji-mark:linear-gradient(-4deg,transparent 5%,color-mix(in srgb,var(--eb-role-dot,var(--ji-color,#55cdb2)) 68%,transparent) 7% 38%,transparent 40%)}
+${sel}{font-family:var(--jd-body,"IBM Plex Mono",Pretendard,sans-serif)!important}
 @media(prefers-reduced-motion:no-preference){
-${sel}:is(:hover,:focus-visible)::before,${sel.replace(' [data-ji-icon]',' a:is(:hover,:focus-visible) [data-ji-icon]')}::before{transform:scale(1.13) rotate(-6deg)!important}}
+${sel}:is(:hover,:focus-visible)::before,${sel.replace(' [data-ji-icon]',' a:is(:hover,:focus-visible) [data-ji-icon]')}::before{transform:scale(1.06) rotate(-3deg)!important}}
 `;
 document.head.append(style);
 const used=new Set(),cache=new WeakMap();
@@ -438,14 +439,14 @@ function render(a,current){
  const role=t.dataset.ebookRole||'',ctx=project(a);
  if(!old||old.t!==t||old.title!==title||old.ctx!==ctx||old.role!==role||!t.hasAttribute('data-ji-icon')){
   const id=pick(title,ctx,role);ensure(id);
-  t.dataset.jiIcon=id;cache.set(a,{t,title,ctx,role});
+  if(t.dataset.jiIcon!==String(id))t.dataset.jiIcon=id;cache.set(a,{t,title,ctx,role});
  }
  t.toggleAttribute('data-ji-on',current?current===chat(a.pathname):a.matches('[aria-current="page"],[data-selected="true"],[data-jaroo-selected="true"],[aria-selected="true"],[data-ebook-recent-chat="active"]'));
 }
 function chat(path){return path.match(/\/c\/([^/]+)/)?.[1]}
 let roots=[],frame=0,reset=true,full=true;
 const dirty=new Set();
-function schedule(){if(!frame)frame=requestAnimationFrame(run)}
+function schedule(){if(!frame&&!document.hidden)frame=requestAnimationFrame(run)}
 function refresh(){full=true;schedule()}
 const mount=new MutationObserver(records=>{
  if(roots.some(r=>!r.isConnected)){reset=true;refresh();return}
@@ -485,5 +486,6 @@ function run(){
 window.navigation?.addEventListener('currententrychange',refresh);
 window.addEventListener('popstate',refresh);
 window.addEventListener('pageshow',refresh);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 schedule();
 })();
