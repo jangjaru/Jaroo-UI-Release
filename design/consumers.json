@@ -5,62 +5,62 @@
     {
       "service": "ChatGPT",
       "branch": "main",
-      "rollback": "e3c06a7d9c8823565743573d2420b4379cfe4860",
+      "rollback": "082500d9222ed60b7bd3d942966fa067b5dd1ad3",
       "files": [
         {
           "path": "themes/ebook-ivory-mono/chat-ink.user.js",
-          "version": "1.2.0",
+          "version": "1.2.1",
           "catalog": true,
-          "sha256": "b4c54fb7a126db15daef4c3f1e0ef9bf52b3da218a957418c9b1d89681cfd9e9"
+          "sha256": "356b2c1be864713d2df23a2f95613ce6f5056a6639b753d5ff91c813f7a8f381"
         },
         {
           "path": "themes/ebook-ivory-mono/clock.user.js",
-          "version": "3.13.0",
+          "version": "3.13.1",
           "catalog": false,
-          "sha256": "fe58114876ef576d3a124c3929e63d0330fc6a33f90196a794fa6f6f55e6a38c"
+          "sha256": "b1cb07d9af4f6f9679f7661eca84f351d2ee3af77a34e281488b5064c7fc6d88"
         },
         {
           "path": "themes/ebook-ivory-mono/doodle.user.js",
-          "version": "2.6.0",
+          "version": "2.6.1",
           "catalog": true,
-          "sha256": "6bf0cfd4cb358aa7923d759798648f9ee34f1bb1a6b2e194af355f942090915f"
+          "sha256": "d51aaf580b1574b4263919d4e912aa7a230b5e17b79dc46efb2aba7872e13ac8"
         },
         {
           "path": "themes/ebook-ivory-mono/indicators.user.js",
-          "version": "0.5.0",
+          "version": "0.5.1",
           "catalog": false,
-          "sha256": "44e552ada34898fc353e4baa0c5a7cd57cb53cbd0fb5a471c987d566d3542e6e"
+          "sha256": "6a90b3e34ebbbbf5c693916737f297e7072bdca43e539a4fb0cdd829983bc320"
         },
         {
           "path": "themes/ebook-ivory-mono/status.user.js",
-          "version": "6.11.0",
+          "version": "6.11.1",
           "catalog": false,
-          "sha256": "1f86b3d1bed9fb85a2aa4b8ed5ba54f9db7292282322f20422a6ce42f470be43"
+          "sha256": "d3835be8dfbdf643670765d67e6f4f96625ed15fe6a347fcca074c47dd64a095"
         },
         {
           "path": "themes/ebook-ivory-mono/theme.user.css",
-          "version": "0.5.0",
+          "version": "0.5.1",
           "catalog": false,
-          "sha256": "aab169a052804ea39829d983e95d86c4289a1fbb8c56c1fc3119ad7267da5ecb"
+          "sha256": "33bd309bb6f879a18e1f6b371f63a5a9cf31c9aa7bbf5819da09f3ddbd88f9b4"
         }
       ]
     },
     {
       "service": "Google Calendar",
       "branch": "calendar-ebook-v0.1",
-      "rollback": "b0efd7ad6dbba975487086c929e5d059f00a9faa",
+      "rollback": "86a944be74a1b75d21cc6c006ce738876531a0f2",
       "files": [
         {
           "path": "calendar-ebook/companion.user.js",
-          "version": "0.11.3",
+          "version": "0.11.4",
           "catalog": true,
-          "sha256": "9b21613e5ce17589aff2b9d36a8bd3dd9d67912289eef2a2579aa63ffa7ea413"
+          "sha256": "f154b694c8cc59e8a5f5fae30a0f665a768581795095b952d1253ed84ef41856"
         },
         {
           "path": "calendar-ebook/theme.user.css",
-          "version": "0.11.3",
+          "version": "0.11.4",
           "catalog": false,
-          "sha256": "dc746942094f4faff96f4eafcd52778afb61be04fddf07c274b212e17e176d62"
+          "sha256": "23ef133925674b6623d63e93adb96d481e88df98388d6d10fca02625b776e67c"
         }
       ]
     }

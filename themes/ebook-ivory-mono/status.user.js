@@ -1,16 +1,17 @@
 // ==UserScript==
 // @name         Jaroo · Status & Command Center
 // @namespace    jaroo-company.local
-// @version      6.11.0
+// @version      6.11.1
 // @description  E-book RUN/DONE and ALL/ONLY; first-paint quiet controls, verified native-state detection and cross-tab synchronization.
 // @match        https://chatgpt.com/*
+// @noframes
 // @run-at       document-idle
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/status.user.js
 // @downloadURL  https://raw.githubusercontent.com/jangjaru/Jaroo-UI-Release/main/themes/ebook-ivory-mono/status.user.js
 // ==/UserScript==
 /* JAROO DOODLE 2.1.0 | design/v2.1.0 @ 08178129cf928e10e78097a8d609e0e9a0ae4e0b */
-(()=>{"use strict";const RUNTIME="__jarooCommandCenterRuntimeV4";window[RUNTIME]?.dispose?.();window.__jarooNativeCapture?.stop?.();const VERSION="6.11.0";const HOVER_MS=400;const ROOTS='#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"]';const ARCHIVE="[data-sidebar-archive-chatgpt-id]";const OWN_ROW='[data-jaroo-native-row="true"]';const OWN_BADGE=".jaroo-native-badge";let disposed=false,scheduled=0,discoveryTimer=0,rowDirty=true;let watchedSidebars=[],rowNodes=[],lastRoute="",lastSignature="",lastError="";let nativeTitle=document.title,lastAppliedTitle="",generatedFavicon=null;let dock=null,dockStyle=null,panel=null,panelOpen=false;let hoverTimer=0,hoveredAnchor=null,tooltip=null,tooltipStyle=null;let lastDockHost=null,panelSignature="";let observedClock=null;const FOCUS_PREF="jaroo:sidebar:run-done-only:v71";let focusWanted=false;try{focusWanted=sessionStorage.getItem(FOCUS_PREF)==="status"}catch(_){}let focusList=null,focusEntries=null,focusBranch=null,focusSignature="";const FOCUS_MENU_ATTR="data-jaroo-focus-native-menu";const FOCUS_CSS_ID="jaroo-focus-native-menu-v71";document.getElementById(FOCUS_CSS_ID)?.remove();const focusStyle=document.createElement("style");focusStyle.id=FOCUS_CSS_ID;focusStyle.textContent=`
+(()=>{"use strict";if(window.top!==window.self)return;const RUNTIME="__jarooCommandCenterRuntimeV4";if(window[RUNTIME]?.version==="6.11.1")return;window[RUNTIME]?.dispose?.();window.__jarooNativeCapture?.stop?.();const VERSION="6.11.1";const HOVER_MS=400;const ROOTS='#stage-sidebar,#stage-slideover-sidebar,#slate-sidebar,[data-testid="sidebar"]';const ARCHIVE="[data-sidebar-archive-chatgpt-id]";const OWN_ROW='[data-jaroo-native-row="true"]';const OWN_BADGE=".jaroo-native-badge";let disposed=false,scheduled=0,discoveryTimer=0,rowDirty=true;let watchedSidebars=[],rowNodes=[],lastRoute="",lastSignature="",lastError="";let nativeTitle=document.title,lastAppliedTitle="",generatedFavicon=null;let dock=null,dockStyle=null,panel=null,panelOpen=false;let hoverTimer=0,hoveredAnchor=null,tooltip=null,tooltipStyle=null;let lastDockHost=null,panelSignature="";let observedClock=null;const FOCUS_PREF="jaroo:sidebar:run-done-only:v71";let focusWanted=false;try{focusWanted=sessionStorage.getItem(FOCUS_PREF)==="status"}catch(_){}let focusList=null,focusEntries=null,focusBranch=null,focusSignature="";const FOCUS_MENU_ATTR="data-jaroo-focus-native-menu";const FOCUS_CSS_ID="jaroo-focus-native-menu-v71";document.getElementById(FOCUS_CSS_ID)?.remove();const focusStyle=document.createElement("style");focusStyle.id=FOCUS_CSS_ID;focusStyle.textContent=`
     [data-jaroo-focus-fallback="true"] :is([data-sidebar-archive-chatgpt-id],[data-jaroo-chat-row="true"]){
       max-height:0!important;min-height:0!important;height:0!important;
       margin-block:0!important;padding-block:0!important;

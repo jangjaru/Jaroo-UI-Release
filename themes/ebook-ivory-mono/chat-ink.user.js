@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO · Chat Ink
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      1.2.0
+// @version      1.2.1
 // @description  C형 26px · 채팅 제목과 프로젝트별 검은 선화 300종
 // @match        https://chatgpt.com/*
 // @grant        none
@@ -13,7 +13,8 @@
 /* JAROO DOODLE 2.1.0 | design/v2.1.0 @ 08178129cf928e10e78097a8d609e0e9a0ae4e0b */
 (()=>{
 'use strict';
-if(document.getElementById('jaroo-chat-ink'))return;
+if(window.top!==window.self||window.__jarooChatInkRuntime||document.getElementById('jaroo-chat-ink'))return;
+window.__jarooChatInkRuntime=true;
 const JAROO_ONE_INK=[[1,"전구",["아이디어","발상","영감"],"<g class=\"bang\"><path d=\"M10 14 3 8m17 0-3-7m14 4V-3m11 9 4-7m6 13 7-6M6 26l-8-1m59-2 8-2M10 39l-7 4m52-6 7 5\" class=\"\" fill=\"none\" /></g><path d=\"M23 47c-1-8-11-8-12-21C10 3 51 1 53 24c1 13-11 16-12 23Z\" class=\"\" fill=\"var(--y,var(--sheet))\" /><path d=\"M18 20l9 5-9 3m27-8-8 5 8 3\" class=\"\" fill=\"none\" /><g transform=\"translate(32 33) rotate(0) scale(0.79)\"><g class=\"laugh\"><path d=\"M-13 -2Q-2 1 13-3C12 16-10 17-13-2Z\" fill=\"currentColor\" stroke-width=\"1.43\" /><path d=\"M-8 0l1 4 5-.3L-2 0M-4 10Q0 5 7 7Q3 12-4 10\" fill=\"var(--sheet)\" stroke=\"none\" /></g></g><path d=\"M22 46l20-1-1 11-16 2Z\" class=\"\" fill=\"var(--b,var(--sheet))\" /><path d=\"M24 52l17-2m-12 9q4 6 8-1\" class=\"\" fill=\"none\" />","기획·판단"],
 [2,"전략",["수주전략","핵심 전략"],"<g transform=\"translate(32 32) scale(0.7561) translate(-53.35 -42.64)\" stroke-width=\"3.307\"><g transform=\"rotate(-6 50 45)\"><path d=\"M17 77L23 65H76L83 77Z\" fill=\"var(--y,var(--sheet))\" /><path d=\"M27 65Q25 45 49 34L35 36L25 26L49 13L52 5Q81 21 72 65Z\" fill=\"var(--o,var(--sheet))\" /><path d=\"M52 5Q88 12 82 57L72 59Q74 28 52 5Z\" fill=\"var(--m,var(--sheet))\" /><path d=\"M46 23a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z\" fill=\"currentColor\" /><path d=\"M34 58Q36 48 51 42M24 72H66\" /></g></g>","기획·판단"],
 [3,"과녁",["목표","달성"],"<g transform=\"translate(32 32) scale(0.6365) translate(-53.44 -43.61)\" stroke-width=\"3.928\"><g transform=\"rotate(6 50 45)\"><path d=\"M9 48a36 36 0 1 0 72 0a36 36 0 1 0 -72 0Z\" fill=\"var(--p,var(--sheet))\" /><path d=\"M20 48a25 25 0 1 0 50 0a25 25 0 1 0 -50 0Z\" fill=\"var(--l,var(--sheet))\" /><path d=\"M32 48a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z\" fill=\"var(--b,var(--sheet))\" /><path d=\"M45 48L86 5\" /><path d=\"M69 24L70 10L84 0L84 11L95 13L83 23Z\" fill=\"var(--sheet)\" /><path d=\"M16 46Q16 30 29 24\" /></g></g>","기획·판단"],
@@ -449,10 +450,12 @@ const dirty=new Set();
 function schedule(){if(!frame&&!document.hidden)frame=requestAnimationFrame(run)}
 function refresh(){full=true;schedule()}
 const mount=new MutationObserver(records=>{
+ if(document.hidden){reset=full=true;return}
  if(roots.some(r=>!r.isConnected)){reset=true;refresh();return}
  for(const rec of records)for(const n of rec.addedNodes)if(n.nodeType===1&&(n.matches(rootSel)||n.querySelector(rootSel))){reset=true;refresh();return}
 });
 const side=new MutationObserver(records=>{
+ if(document.hidden){reset=full=true;return}
  for(const rec of records){
   const e=rec.target.nodeType===1?rec.target:rec.target.parentElement;
   if(!e)continue;
