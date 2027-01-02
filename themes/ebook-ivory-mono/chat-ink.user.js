@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAROO · Chat Ink
 // @namespace    jaroo.theme.ebook.ivory-mono
-// @version      1.3.0
+// @version      1.3.1
 // @description  C형 26px · 채팅 제목과 프로젝트별 검은 선화 300종
 // @match        https://chatgpt.com/*
 // @grant        none
@@ -102,7 +102,7 @@ ${sel}::before{
  background:var(--ji-img) center/26px 26px no-repeat,var(--ji-mark,none) center/100% 100% no-repeat!important;
  --eb-role-pixel-snap:0!important;transform:none!important;animation:none!important;transition:transform .14s!important}
 
-${sel}[data-ji-on]::before{--ji-mark:linear-gradient(-4deg,transparent 5%,color-mix(in srgb,var(--eb-role-dot,var(--ji-color,#55cdb2)) 68%,transparent) 7% 38%,transparent 40%)}
+${sel}[data-ji-on]::before{--ji-mark:linear-gradient(-4deg,transparent 5%,color-mix(in srgb,var(--eb-role-dot,var(--ji-color,#ACF0DC)) 68%,transparent) 7% 38%,transparent 40%)}
 ${sel}{font-family:var(--jd-body,"IBM Plex Mono",Pretendard,sans-serif)!important}
 @media(prefers-reduced-motion:no-preference){
 ${sel}:is(:hover,:focus-visible)::before,${sel.replace(' [data-ji-icon]',' a:is(:hover,:focus-visible) [data-ji-icon]')}::before{transform:scale(1.06) rotate(-3deg)!important}}
@@ -115,7 +115,7 @@ function ensure(i){
  style.sheet.insertRule('[data-ji-icon="'+i+'"]{--ji-img:url("data:image/svg+xml,'+encodeURIComponent(svg)+'")}');
  used.add(i);
 }
-const colors={master:'#e66b91',plan:'#a48bd7',manage:'#55cdb2',produce:'#9099a2',action:'#f5b900'};
+const colors={master:'#F3BFE1',plan:'#DCD2FB',manage:'#ACF0DC',produce:'#9099a2',action:'#BBCDF9'};
 for(const [r,c] of Object.entries(colors))style.sheet.insertRule('[data-ebook-role="'+r+'"]{--ji-color:'+c+'}');
 function project(a){
  const slug=a.pathname.match(/\/g\/([^/]+)\/c\//)?.[1]||'';
