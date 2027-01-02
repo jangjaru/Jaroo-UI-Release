@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jaroo · Google Calendar E-Book Companion
 // @namespace    jaroo.calendar.ebook
-// @version      0.11.6
+// @version      0.11.7
 // @description  Cool E-Ink Graph Paper · native Calendar event labels, More popup and local agenda.
 // @match        https://calendar.google.com/calendar/*
 // @run-at       document-start
@@ -13,8 +13,8 @@
 /* JAROO DOODLE 2.6.0 | Guide 1.33 */
 
 /*
- * Jaroo Calendar E-Book v0.11.6 · 2027-01-02
- * Retain paired CSS 0.11.6; isolate panel keyboard and coalesce interaction scans.
+ * Jaroo Calendar E-Book v0.11.7 · 2027-01-02
+ * Retain paired CSS 0.11.7; isolate panel keyboard and coalesce interaction scans.
  * Requires the paired E-Book Stylus CSS and native Light appearance.
  * Forked from the working Calendar Companion v1.3.7; history below is retained.
  * v1.3.1: preserve visually present month-grid/list colors when Calendar temporarily
@@ -48,7 +48,7 @@
   }
 
   const RUNTIME = '__jarooCalendarCompanionV1';
-  if(window[RUNTIME]?.version==='0.11.6')return;
+  if(window[RUNTIME]?.version==='0.11.7')return;
   window[RUNTIME]?.dispose?.();
   const originalThemeAttribute=document.documentElement.getAttribute('data-jaroo-calendar-theme');
   document.documentElement.setAttribute('data-jaroo-calendar-theme','ebook');
@@ -71,13 +71,13 @@
     }
     return {check,dispose:stop};
   }
-  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html[data-jaroo-calendar-theme=\"ebook\"]){color-scheme:light!important;--jaroo-cal-boot-font:\"Jaroo Cal Plex Latin\",\"Pretendard Variable\",\"Pretendard\",\"Noto Sans KR\",sans-serif;background-color:#EFF1F3!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body){background-color:#EFF1F3!important;color:#292D30!important;font-family:var(--jaroo-cal-boot-font)!important;--gm3-sys-color-background:#EFF1F3!important;--gm3-sys-color-surface:#F2F4F6!important;--gm3-sys-color-surface-container-low:#EFF1F3!important;--gm3-sys-color-surface-container:#E6EAEF!important;--gm3-sys-color-surface-container-high:#E6EAEF!important;--gm3-sys-color-on-surface:#292D30!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] :is(main,[role=\"main\"])){background-color:#EFF1F3!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] :is([role=\"banner\"],[role=\"complementary\"])){background-color:#E6EAEF!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body[data-viewfamily=\"EVENT\"][data-viewkey=\"MONTH\"] div.SGWAac){background-color:#EFF1F3!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body[data-viewfamily=\"EVENT\"][data-viewkey=\"MONTH\"] :is(main,[role=\"main\"]) [role=\"grid\"]:has([data-datekey]):not(:is([role=\"dialog\"] *,[role=\"menu\"] *,[role=\"listbox\"] *,[role=\"complementary\"] *,[role=\"grid\"] [role=\"grid\"]))){background-color:#EFF1F3!important;background-image:linear-gradient(to right,rgba(85,97,105,.055) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.055) 1px,transparent 1px)!important;background-size:22px 22px!important}\n}",'--jaroo-cal-style-version','jaroo-calendar-first-paint');
+  const firstPaint=installFirstPaint("@font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Regular\"),local(\"IBMPlexMono-Regular\"),local(\"IBM Plex Mono\");\n    font-weight:400;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Medium\"),local(\"IBMPlexMono-Medium\"),local(\"IBM Plex Mono\");\n    font-weight:500;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono SemiBold\"),local(\"IBMPlexMono-SemiBold\"),local(\"IBM Plex Mono\");\n    font-weight:600;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n  @font-face {\n    font-family:\"Jaroo Cal Plex Latin\";\n    src:local(\"IBM Plex Mono Bold\"),local(\"IBMPlexMono-Bold\"),local(\"IBM Plex Mono\");\n    font-weight:700;\n    font-style:normal;\n    unicode-range:U+0021-007E,U+00A1-024F,U+1E00-1EFF,U+20AC;\n  }\n@media(forced-colors:none){\n:where(html[data-jaroo-calendar-theme=\"ebook\"]){color-scheme:light!important;--jaroo-cal-boot-font:\"Jaroo Cal Plex Latin\",\"Pretendard Variable\",\"Pretendard\",\"Noto Sans KR\",sans-serif;background-color:#EFF1F3!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body){background-color:#EFF1F3!important;color:#141E36!important;font-family:var(--jaroo-cal-boot-font)!important;--gm3-sys-color-background:#EFF1F3!important;--gm3-sys-color-surface:#F2F4F6!important;--gm3-sys-color-surface-container-low:#EFF1F3!important;--gm3-sys-color-surface-container:#E6EAEF!important;--gm3-sys-color-surface-container-high:#E6EAEF!important;--gm3-sys-color-on-surface:#141E36!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] :is(main,[role=\"main\"])){background-color:#EFF1F3!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] :is([role=\"banner\"],[role=\"complementary\"])){background-color:#E6EAEF!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body[data-viewfamily=\"EVENT\"][data-viewkey=\"MONTH\"] div.SGWAac){background-color:#EFF1F3!important}\n:where(html[data-jaroo-calendar-theme=\"ebook\"] body[data-viewfamily=\"EVENT\"][data-viewkey=\"MONTH\"] :is(main,[role=\"main\"]) [role=\"grid\"]:has([data-datekey]):not(:is([role=\"dialog\"] *,[role=\"menu\"] *,[role=\"listbox\"] *,[role=\"complementary\"] *,[role=\"grid\"] [role=\"grid\"]))){background-color:#EFF1F3!important;background-image:linear-gradient(to right,rgba(85,97,105,.055) 1px,transparent 1px),linear-gradient(to bottom,rgba(85,97,105,.055) 1px,transparent 1px)!important;background-size:22px 22px!important}\n}",'--jaroo-cal-style-version','jaroo-calendar-first-paint');
   // BEGIN_JAROO_MODEL
   // MODEL_BEGIN -- date-only values never acquire an invented time/duration.
   const Model = (() => {
     const PALETTE = Object.freeze({
       meeting: '#BCEBE9', manage: '#ACF0DC', plan: '#DCD2FB', action: '#F3BFE1',
-      travel: '#98DFED', personal: '#83CAFF', holiday:'#D4D9DB', other:'#C6CED3', important: '#F2D778', archived: '#A2A8AC', stopped: '#C83B42'
+      travel: '#98DFED', personal: '#C8E4FA', holiday:'#D4D9DB', other:'#C6CED3', important: '#BBCDF9', archived: '#A2A8AC', stopped: '#C83B42'
     });
     const CATEGORIES = Object.freeze(Object.fromEntries([
       ['meeting', '회의·협의'], ['manage', '제작·관리'], ['plan', '기획·검토'],
@@ -283,8 +283,8 @@
   // END_JAROO_MODEL
 
   // BEGIN_JAROO_ADAPTER
-  const VERSION = '0.11.6';
-  const CSS_VERSION = '0.11.6';
+  const VERSION = '0.11.7';
+  const CSS_VERSION = '0.11.7';
   const CONFIG = Object.freeze({ timeZone: 'Asia/Seoul', futureDays: 7, maxPins: 3, maxEvents: 1200, recoveryMs: 5000, minScanGapMs: 60 });
   const EVENT = '[data-eventid]';
   const EXCLUDE = '[role="dialog"],[role="menu"],[role="listbox"],[hidden],[inert],[aria-hidden="true"]';
@@ -2522,7 +2522,7 @@
   });
   const uiCSS = `
     :host{all:initial;position:fixed;right:64px;bottom:22px;z-index:2147483000;
-      color-scheme:light;color:#292D30;font:13px/1.55 var(--jd-body,"Jaroo Cal Plex Latin",Pretendard,sans-serif);
+      color-scheme:light;color:#141E36;font:13px/1.55 var(--jd-body,"Jaroo Cal Plex Latin",Pretendard,sans-serif);
       pointer-events:none;text-align:left;direction:ltr}
     *{box-sizing:border-box}
     [hidden]{display:none!important}
@@ -2549,17 +2549,17 @@
     .filters{display:flex;gap:4px;background:#E6EAEF;border:1px solid #C5CDD0;border-radius:5px;padding:4px;margin:0 16px 12px}
     .filters button{flex:1;min-width:0;padding:7px 4px;border:0;border-radius:6px;
       background:transparent;color:#535B60;white-space:nowrap}
-    .filters button[aria-pressed=true]{background:#ACF0DC80;color:#141e36;box-shadow:none;font-weight:600}
+    .filters button[aria-pressed=true]{background:#DCE3EB;color:#141e36;box-shadow:none;font-weight:600}
     .control-stack{display:grid;gap:7px;padding:0 16px 10px}
     .control-stack label,.pref-field{display:grid;gap:4px;font-size:12px;font-weight:600;color:#41494D}
-    .control-stack input,.control-stack select,.pref-field select{width:100%;min-height:32px;padding:5px 8px;border:1px solid #B9C1C5;border-radius:4px;background:#EFF1F3;color:#292D30;font:inherit}
+    .control-stack input,.control-stack select,.pref-field select{width:100%;min-height:32px;padding:5px 8px;border:1px solid #B9C1C5;border-radius:4px;background:#EFF1F3;color:#141E36;font:inherit}
     .find-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
     .pref-field input[type=range]{width:100%;accent-color:#303438}
     .pref-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
     .summary-item{font-size:12px;display:flex;justify-content:space-between;gap:6px;padding:5px 7px;background:#E6EAEF;border-radius:4px}
     .summary-item b{font-variant-numeric:tabular-nums}
-    .event-title-ink mark{background:#F2D778;color:#292D30}
+    .event-title-ink mark{background:linear-gradient(transparent 57%,#F3BFE1 57% 91%,transparent 91%);color:#141E36}
     .density-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
     .density-day{display:flex;flex-direction:column;text-align:center;padding:3px 0;font-size:11px;border:1px solid #C5CDD0}
     .density-day[data-level="0"]{background:#F2F4F6}
@@ -2595,7 +2595,7 @@
     .event[data-status] .event-open:hover{text-decoration-line:line-through underline}
     .event-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 5px}
     .tag{font-size:13px;line-height:1.45;color:#98375C;padding:1px 5px;background:#F8E1E9;border-radius:4px}
-    .tag.priority{color:#303438;background:#F9EDC5}
+    .tag.priority{color:#303438;background:#E6EAEF}
     .tag.category{color:#535B60;background:transparent;font-weight:500;padding-inline:0}
     .tag.category[data-kind=label]{padding:0 4px;background:color-mix(in srgb,var(--category-tone) 38%,#F2F4F6);border:1px solid #30343820;border-radius:3px}
     .category-icon{width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-inline-end:4px;background:currentColor;mask:var(--category-icon) center / contain no-repeat}
@@ -2603,7 +2603,7 @@
     .tag.state{color:var(--ink,#535B60);background:#F2F4F6}
     .pin{width:30px;min-height:30px;background:transparent;border:1px solid #C5CDD0;
       border-radius:6px;padding:0;font-size:17px;line-height:1.2;color:#737D83}
-    .pin[aria-pressed=true]{color:#303438;border-color:#A88636}
+    .pin[aria-pressed=true]{color:#303438;border-color:#51606E}
     .pin[aria-disabled=true]{opacity:.45}
     .empty{font-size:13px;color:#535B60;line-height:1.8;padding:6px 0 10px;overflow-wrap:anywhere}
     .separator{border:0;border-top:1px solid #C5CDD0;margin:3px 16px 14px}
@@ -2619,7 +2619,7 @@
     .action{font-size:13px;min-height:33px;padding:5px 9px;background:#E6EAEF;
       border:1px solid #B9C1C5;border-radius:6px}
     .action:hover{background:#DCE2E4}
-    textarea{width:100%;min-height:145px;resize:vertical;background:#E6EAEF;color:#292D30;
+    textarea{width:100%;min-height:145px;resize:vertical;background:#E6EAEF;color:#141E36;
       border:1px solid #B9C1C5;border-radius:6px;padding:9px;font-family:ui-monospace,monospace;font-size:13px}
     .diagnostics{display:grid;gap:8px}
     .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
@@ -2631,7 +2631,7 @@
       .event[data-semantic=true]{background:Canvas}.event[data-semantic=true] .event-open,.tag.category,.tag.state{color:CanvasText}
       .event[data-semantic=true]:not([data-status]) .event-title-ink{background-image:none}
       .swatch{border:1px solid CanvasText}}
-  @media screen and (forced-colors:none){:is(.actions .action,.find-line button,button.close){box-sizing:border-box;min-height:44px;padding:9px 14px;border:1px solid #b9c0c5;border-radius:7px;background:#eceff1;color:#252b30;box-shadow:2px 3px 0 #51606e33;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}:is(.actions .action,.find-line button,button.close):is(.active,[aria-pressed=true],:active){background:#DCE3EB;box-shadow:none;transform:none}:is(.actions .action,.find-line button,button.close):focus-visible{outline:2px solid #283846;outline-offset:2px}@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(.actions .action,.find-line button,button.close):hover:not(:active,.active,[aria-pressed=true],:disabled){transform:translateY(-1px);box-shadow:3px 4px 0 #51606e42}}@media(max-width:1100px){:is(.actions .action,.find-line button,button.close){padding-inline:11px}}@media(max-width:520px){:is(.actions .action,.find-line button,button.close){padding-inline:9px}}.panel,.popup{border:2px solid #141E36;border-radius:12px;box-shadow:none;}.head,.popup-head{align-items:flex-start;gap:12px}.brand{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20180%2018%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22%23F3BFE1%22%20d%3D%22M1%203Q16%200%2036%202T76%202Q93%200%20114%202T153%202Q171%201%20180%202L178%2014Q160%2013%20142%2015T101%2015Q82%2013%2065%2015T27%2014L0%2016Z%22/%3E%3C/svg%3E") left 95%/100% 43% no-repeat}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;padding:0;background:none;border:none}.filters button{border:1px solid #b9c0c5;padding:9px;min-height:44px;background:#eceff1;border-radius:7px;box-shadow:2px 3px 0 #51606e33}.filters button[aria-pressed=true]{background:#DCE3EB;box-shadow:none}.actions{gap:12px}.event{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid #c8cfd4;padding:12px 14px 15px;min-width:0;align-items:start}.event[data-semantic=true]:not([data-status]) .event-title-ink{background-size:100% .67em;background-position:left 94%;box-decoration-break:clone;-webkit-box-decoration-break:clone}.find-line input{min-width:0;flex:1}.find-line{gap:9px}.control-stack{min-width:0}.pref-grid{align-items:start}}`;
+  @media screen and (forced-colors:none){:is(.actions .action,.find-line button,button.close){box-sizing:border-box;min-height:44px;padding:9px 14px;border:1px solid #b9c0c5;border-radius:7px;background:#eceff1;color:#252b30;box-shadow:2px 3px 0 #51606e33;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}:is(.actions .action,.find-line button,button.close):is(.active,[aria-pressed=true],:active){background:#DCE3EB;box-shadow:none;transform:none}:is(.actions .action,.find-line button,button.close):focus-visible{outline:2px solid #283846;outline-offset:2px}@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(.actions .action,.find-line button,button.close):hover:not(:active,.active,[aria-pressed=true],:disabled){transform:translateY(-1px);box-shadow:3px 4px 0 #51606e42}}@media(max-width:1100px){:is(.actions .action,.find-line button,button.close){padding-inline:11px}}@media(max-width:520px){:is(.actions .action,.find-line button,button.close){padding-inline:9px}}.panel,.popup{border:2px solid #141E36;border-radius:12px;box-shadow:none;}.head,.popup-head{align-items:flex-start;gap:12px}.brand{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20180%2018%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22%23F3BFE1%22%20d%3D%22M1%203Q16%200%2036%202T76%202Q93%200%20114%202T153%202Q171%201%20180%202L178%2014Q160%2013%20142%2015T101%2015Q82%2013%2065%2015T27%2014L0%2016Z%22/%3E%3C/svg%3E") left 95%/100% 43% no-repeat}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;padding:0;background:none;border:none}.filters button{border:1px solid #b9c0c5;padding:9px;min-height:44px;background:#eceff1;border-radius:7px;box-shadow:2px 3px 0 #51606e33}.filters button[aria-pressed=true]{background:linear-gradient(#ACF0DC,#ACF0DC) center 82%/56% 4px no-repeat #DCE3EB;box-shadow:none;border-color:#141E36;font-weight:700}.actions{gap:12px}.event{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid #c8cfd4;padding:12px 14px 15px;min-width:0;align-items:start}.event[data-semantic=true]:not([data-status]) .event-title-ink{background-size:100% .67em;background-position:left 94%;box-decoration-break:clone;-webkit-box-decoration-break:clone}.find-line input{min-width:0;flex:1}.find-line{gap:9px}.control-stack{min-width:0}.pref-grid{align-items:start}}`;
   function uiElement(tag, className, value) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -2996,7 +2996,7 @@
     const status = shadow.getElementById('jaroo-cal-ui-status'), notes = [];
     status.className = 'status';
     if (!cssApplied) { notes.push('테마 CSS가 아직 적용되지 않았어. Stylus 적용 주소를 확인해줘.'); status.classList.add('warn'); }
-    else if (enabled && cssVersion !== CSS_VERSION) { notes.push('E-Book v0.11.6 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
+    else if (enabled && cssVersion !== CSS_VERSION) { notes.push('E-Book v0.11.7 CSS가 필요해. 같은 채널의 Stylus 스타일을 확인해줘.'); status.classList.add('warn'); }
     if (dirty) notes.push('화면 확인 중… 이전에 읽은 항목이 잠시 표시될 수 있어.');
     else if (lastError) { notes.push('화면을 다시 읽지 못했어. 표시 설정에서 다시 읽기를 눌러줘.'); status.classList.add('warn'); }
     else if (panelFilter === 'today' && !todayKnown) notes.push('현재 화면에서 오늘 날짜를 확인하지 못했어. 기본 캘린더를 오늘로 이동한 뒤 다시 읽어줘.');
@@ -3189,13 +3189,13 @@
       hdrStyle.textContent = `
         :host{all:initial;position:fixed;z-index:30;width:max-content;height:32px;
           font:500 13px/1.5 var(--jd-body,"Jaroo Cal Plex Latin",Pretendard,sans-serif);text-align:left;direction:ltr;
-          color:#292D30;pointer-events:none;color-scheme:light}
+          color:#141E36;pointer-events:none;color-scheme:light}
         :host([hidden]),[hidden]{display:none!important}*{box-sizing:border-box}
         .row{display:flex;align-items:center;gap:12px;list-style:none;padding:0;margin:0;
           height:32px;white-space:nowrap;width:max-content}.row.short{gap:10px}
-        .item{display:inline-flex;align-items:center;gap:6px;color:#292D30;border:0;background:transparent;padding:4px 0;border-radius:3px;white-space:nowrap}
+        .item{display:inline-flex;align-items:center;gap:6px;color:#141E36;border:0;background:transparent;padding:4px 0;border-radius:3px;white-space:nowrap}
         .item:hover{box-shadow:inset 0 -1px #737D83}
-        .item[aria-pressed=true]{background:#1925460d;border-radius:4px;font-weight:700}
+        .item[aria-pressed=true]{background:#141E360d;border-radius:4px;font-weight:700}
         .item[aria-pressed=true] .swatch{outline:1px solid #303438;outline-offset:2px}
         .category-icon{display:none;width:12px;height:12px;background:currentColor;mask:var(--category-icon) center / contain no-repeat;flex:none}
         :host([data-kind=icon]) .category-icon{display:inline-block}
@@ -3709,7 +3709,7 @@ const JDInk=(()=>{
 
     const JarooDuo=(()=>{
 const names=Object.freeze(["커피", "타이핑", "요약", "업데이트", "자동차", "회의", "파일", "휴식", "고민", "안경 고쳐 쓰기", "기지개", "담배 한 대", "아이의 설명", "콧수염 장난", "음악 감상", "스케치", "돋보기 검토", "버그 추적", "로켓 발사", "트로피", "종이비행기", "파일 업로드", "독서", "여행 계획", "계산기", "심야 작업", "손 인사", "운전", "모래시계", "아이디어"])
-const ink='#141e36',paper='#ffffff',gold='#BCEBE9',mint='#ACF0DC',pink='#F3BFE1',blue='#83caff',pi=Math.PI,si=Math.sin,co=Math.cos
+const ink='#141e36',paper='#ffffff',gold='#BCEBE9',mint='#ACF0DC',pink='#F3BFE1',blue='#C8E4FA',pi=Math.PI,si=Math.sin,co=Math.cos
 const R=n=>Math.round(n*10)/10
 function g(content,x=0,y=0,a=0,k=1){return '<g transform="translate('+R(x)+' '+R(y)+') rotate('+R(a)+') scale('+k+')">'+content+'</g>'}
 function p(d,fill='none',w=4,color=ink){return '<path d="'+d+'" stroke-width="'+w+'" fill="'+fill+'" stroke="'+color+'"/>'}
@@ -4070,14 +4070,14 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     function header(root,gap,width,rect){
       room=gap.width-width-32;
       if(!strip){
-        strip=el('div');strip.style.cssText='position:fixed;pointer-events:none;align-items:center;gap:8px;overflow:hidden;color:#192546;font-size:11px;line-height:15px';
+        strip=el('div');strip.style.cssText='position:fixed;pointer-events:none;align-items:center;gap:8px;overflow:hidden;color:#141E36;font-size:11px;line-height:15px';
         strip.setAttribute('aria-hidden','true');
         stripPose=el('img');stripPose.style.cssText='height:100%;width:80px;object-fit:contain';
         const body=el('div');body.style.cssText='flex:1;min-width:0;padding:0 8px 0 0';
         stripClock=el('b');stripClock.style.cssText='display:block;white-space:nowrap;font-size:10px';
         stripNote=el('div');stripNote.style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600';
-        const track=el('div');track.style.cssText='position:relative;margin:3px 0;height:7px;border-radius:3px;background:#d4dcdf;box-shadow:inset 0 1px 2px #19254640';
-        stripFill=el('div');stripFill.style.cssText='height:100%;border-radius:3px;background:linear-gradient(#bcffef,#68efd1 42%,#25b89d 95%)';
+        const track=el('div');track.style.cssText='position:relative;margin:3px 0;height:7px;border-radius:3px;background:#d4dcdf;box-shadow:inset 0 1px 2px #141E3640';
+        stripFill=el('div');stripFill.style.cssText='height:100%;border-radius:3px;background:linear-gradient(#BCEBE9,#ACF0DC 42%,#25b89d 95%)';
         stripWalker=el('img');stripWalker.style.cssText='position:absolute;width:16px;bottom:6px;transform:translateX(-50%)';
         track.append(stripFill,stripWalker);body.append(stripClock,track,stripNote);strip.append(stripPose,body);
       }
@@ -4104,10 +4104,10 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
     let card,railHost,wrap,mini,pose,prop,clock,bar,line,note,check,ghost,summary,legend;
     let shown=-1,lastIcon=0,burstTimer,minuteTimer,actionTimer,hoverTimer,dragFrame,px,py,press,dragging=false,over=null,action=-1,mode=10,nextIcon=0,playing=false,queued=0;
     const styleText=`
-      .jdcard{display:block;font:12px/1.4 var(--jd-body,"IBM Plex Mono","Pretendard Variable",Pretendard,sans-serif);color:#192546;background:linear-gradient(135deg,transparent 46%,#AAB6C424 48% 52%,transparent 54%) 0 0/14px 14px,#eff1f3;border-block:1px solid #596371;padding:9px 12px;box-sizing:border-box;pointer-events:auto;max-width:100%;text-align:left}
+      .jdcard{display:block;font:12px/1.4 var(--jd-body,"IBM Plex Mono","Pretendard Variable",Pretendard,sans-serif);color:#141E36;background:linear-gradient(135deg,transparent 46%,#AAB6C424 48% 52%,transparent 54%) 0 0/14px 14px,#eff1f3;border-block:1px solid #596371;padding:9px 12px;box-sizing:border-box;pointer-events:auto;max-width:100%;text-align:left}
       .jdcard[hidden]{display:none!important}.jdtop{display:flex;justify-content:space-between;align-items:center;gap:4px}.jdlabel{background:#30383f;color:white;font-size:11px;font-weight:700;padding:1px 5px;transform:rotate(-1deg)}
       .jdscene{display:flex;position:relative;justify-content:center;align-items:center;height:clamp(94px,13vh,158px)}.jdpose{height:100%;max-width:85%;object-fit:contain}.jdprop{position:absolute;width:18%;right:0;top:9px;animation:jdFloat 3s ease-in-out infinite alternate}
-      .jdbar{height:8px;background:#d5dde0;box-shadow:inset 0 2px 3px #16253330;border-radius:3px;position:relative;margin:25px 0 7px}.jdbar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#36456638 calc(10% - 1px) 10%)}.jdfill{height:100%;background:linear-gradient(#caffee,#67efd1 44%,#37c5af 82%,#1f897a);border-radius:3px}.jdwalk{position:absolute;bottom:6px;width:22px;transform:translateX(-50%);animation:jdStep .5s infinite alternate}
+      .jdbar{height:8px;background:#d5dde0;box-shadow:inset 0 2px 3px #16253330;border-radius:3px;position:relative;margin:25px 0 7px}.jdbar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#36456638 calc(10% - 1px) 10%)}.jdfill{height:100%;background:linear-gradient(#BCEBE9,#ACF0DC 44%,#37c5af 82%,#1f897a);border-radius:3px}.jdwalk{position:absolute;bottom:6px;width:22px;transform:translateX(-50%);animation:jdStep .5s infinite alternate}
       .jdnote,.jdline{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.jdnote{text-align:center;font-weight:650;font-size:14px;line-height:24px;color:#505357}.jdline{font-size:11px}.jdcheck{display:flex;align-items:center;gap:5px;cursor:pointer;margin:6px 0}.jdmini{width:51px;height:32px;object-fit:contain}.launch:has(.jdmini:not([hidden])){padding-block:2px;gap:5px;border:1px solid #303438}.jdghost{position:fixed;left:0;top:0;width:46px;pointer-events:none}
       @keyframes jdFloat{to{transform:translateY(-3px) rotate(5deg)}}@keyframes jdStep{to{translate:0 -2px}}
       @media(prefers-reduced-motion:reduce){.jdwalk,.jdprop{animation:none}}
@@ -4122,7 +4122,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       const panel=shadow.getElementById('jaroo-cal-panel'),launch=shadow.getElementById('jaroo-cal-launch');
       shadow.append(el('style','',styleText));
       mini=el('img','jdmini');launch.prepend(mini);
-      ghost=el('img','jdghost');ghost.hidden=true;ghost.src=image('<svg viewBox="0 0 240 220" fill="none" stroke="#192546" stroke-width="4">'+JarooDuo.ai(1,120,110,0,1,false,true)+'</svg>');shadow.append(ghost);
+      ghost=el('img','jdghost');ghost.hidden=true;ghost.src=image('<svg viewBox="0 0 240 220" fill="none" stroke="#141E36" stroke-width="4">'+JarooDuo.ai(1,120,110,0,1,false,true)+'</svg>');shadow.append(ghost);
       legend=el('label','jdcheck');check=el('input');check.type='checkbox';check.checked=active;legend.append(check,'자루와 아이 · 두들');
       weekend();
       const opt=el('input');opt.type='checkbox';opt.checked=painted;
@@ -4138,7 +4138,7 @@ return Object.freeze({names,draw,face,ai,coffee,typing,chin,desk,g})})();
       clock=el('b');head.append(el('span','jdlabel','TODAY PROGRESS'),clock);
       pose=el('img','jdpose');prop=el('img','jdprop');scene.append(pose,prop);
       bar=el('div','jdfill');bar.append(walker);
-      walker.src=image('<svg viewBox="-100 -100 200 305" fill="white" stroke="#192546" stroke-width="12" stroke-linecap="round">'+JarooDuo.face(0,0,0,0,false)+'<path d="M-23 76L-38 146H33L20 76Z"/><path d="M-13 146l-25 45M13 146l25 45">'+(reduce.matches?'':'<animate attributeName="d" values="M-13 146l-25 45M13 146l25 45;M-13 146l26 45M13 146l-26 45;M-13 146l-25 45M13 146l25 45" dur=".65s" repeatCount="indefinite"/>')+'</path></svg>');
+      walker.src=image('<svg viewBox="-100 -100 200 305" fill="white" stroke="#141E36" stroke-width="12" stroke-linecap="round">'+JarooDuo.face(0,0,0,0,false)+'<path d="M-23 76L-38 146H33L20 76Z"/><path d="M-13 146l-25 45M13 146l25 45">'+(reduce.matches?'':'<animate attributeName="d" values="M-13 146l-25 45M13 146l25 45;M-13 146l26 45M13 146l-26 45;M-13 146l-25 45M13 146l25 45" dur=".65s" repeatCount="indefinite"/>')+'</path></svg>');
       track.append(bar);note=el('div','jdnote');line=el('div','jdline');summary=el('div','jdline');
       card.append(head,scene,note,track,line,summary);legend.parentNode.after(card);
       railHost=el('div');railHost.id='jaroo-cal-ink-rail';railHost.style.cssText='display:block;width:100%;flex:none;box-sizing:border-box;padding:4px 9px';
